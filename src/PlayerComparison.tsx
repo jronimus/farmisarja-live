@@ -12,8 +12,8 @@ function Portrait({ player }: { player: ComparisonPlayer }) {
   return <span className={`player-comparison-avatar ${portrait ? "portrait" : ""}`}><img alt="" referrerPolicy="no-referrer" onError={portrait ? () => setFailed(true) : undefined} src={portrait ? `https://resources.premierleague.com/premierleague25/photos/players/110x140/${player.photoCode}.png` : `${import.meta.env.BASE_URL}kits/${player.position === "GK" ? "optimized-gk" : "optimized"}/${player.club.toLowerCase()}.webp?v=20260823-gk3`} /></span>;
 }
 
-export default function PlayerComparison({ data, language, ids, onIds, onClose }: {
-  data: DashboardData; language: Language; ids: number[]; onIds: (ids: number[]) => void; onClose: () => void;
+export default function PlayerComparison({ data, language, ids, onIds, onClose, embedded = false }: {
+  data: DashboardData; language: Language; ids: number[]; onIds: (ids: number[]) => void; onClose: () => void; embedded?: boolean;
 }) {
   const fi = language === "fi";
   const [search, setSearch] = useState("");
@@ -26,7 +26,8 @@ export default function PlayerComparison({ data, language, ids, onIds, onClose }
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden"; dialog.current?.focus();
+    if (!embedded) document.body.style.overflow = "hidden";
+    dialog.current?.focus();
     const keyboard = (e: KeyboardEvent) => {
       if (e.key === "Escape") { close.current(); return; }
       if (e.key !== "Tab") return;
@@ -47,8 +48,7 @@ export default function PlayerComparison({ data, language, ids, onIds, onClose }
   const groups = [["points", "Pisteet ja peliaika", "Points & playing time"], ["attack", "Hyökkäys", "Attack"], ["defence", "Puolustus", "Defence"], ["discipline", "Kortit ja virheet", "Cards & errors"]] as const;
   const add = (id: number) => { onIds([...ids, id]); setSearch(""); searchInput.current?.focus(); };
   const remove = (id: number) => { onIds(ids.filter((value) => value !== id)); addButton.current?.focus(); };
-  return createPortal(<div className="player-modal-overlay player-comparison-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-    <div className="player-modal player-comparison-modal" ref={dialog} role="dialog" aria-modal="true" aria-labelledby="player-comparison-title" tabIndex={-1}>
+  const content = <div className="player-modal player-comparison-modal" ref={dialog} role="dialog" aria-modal="true" aria-labelledby="player-comparison-title" tabIndex={-1}>
       <header className="player-modal-head"><div><small>{fi ? "FPL · Kausitilastot" : "FPL · Season statistics"}</small><h2 id="player-comparison-title"><Scale size={23} />{fi ? "Pelaajavertailu" : "Player comparison"}</h2></div><button onClick={onClose} aria-label={fi ? "Sulje pelaajavertailu" : "Close player comparison"}><X size={21} /></button></header>
       <div className="player-comparison-toolbar"><button ref={addButton} className="player-add-toggle" aria-expanded={adding} onClick={() => setAdding(!adding)}><Plus size={16} />{fi ? "Lisää pelaajia" : "Add players"}</button><span>{players.length} {fi ? "pelaajaa" : "players"}</span><div className="player-comparison-legend"><span className="best">{fi ? "Paras" : "Best"}</span><span className="worst">{fi ? "Heikoin" : "Lowest"}</span><span>{fi ? "Tasatulos = neutraali" : "Ties = neutral"}</span></div></div>
       {adding && <div className="player-comparison-picker"><div className="player-comparison-search"><label><Search size={16} /><input ref={searchInput} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={fi ? "Hae pelaajaa tai seuraa" : "Search player or club"} aria-label={fi ? "Lisää pelaaja vertailuun" : "Add player to comparison"} /></label><select value={position} onChange={(e) => setPosition(e.target.value)} aria-label={fi ? "Pelipaikka" : "Position"}><option value="">{fi ? "Kaikki pelipaikat" : "All positions"}</option>{["GK", "DEF", "MID", "FWD"].map((p) => <option key={p}>{p}</option>)}</select><button className="player-add-toggle" onClick={() => { setAdding(false); addButton.current?.focus(); }}>{fi ? "Valmis" : "Done"}</button></div>
@@ -60,8 +60,9 @@ export default function PlayerComparison({ data, language, ids, onIds, onClose }
         </table></div>}
       </div>
       <div className="player-comparison-footer">{fi ? "Koko kausi · Ilman kapteenikertoimia · Vihreä = paras, punainen = heikoin. Nuoli kertoo, onko suurempi vai pienempi parempi. Luvut / 90 min voivat korostua vähillä minuuteilla." : "Full season · No captain multipliers · Green = best, red = lowest. Arrows show whether higher or lower is better. Per-90 figures can be inflated by limited minutes."}</div>
-    </div>
-  </div>, document.querySelector(".app-shell") ?? document.body);
+    </div>;
+  return embedded ? <div className="player-modal-overlay player-comparison-overlay">{content}</div>
+    : createPortal(<div className="player-modal-overlay player-comparison-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>{content}</div>, document.querySelector(".app-shell") ?? document.body);
 }
 
 function GroupRows({ group, title, players, stats, language }: {

@@ -8,6 +8,7 @@ import { demoData } from "./demoData";
 import { planningPlayer } from "./services/planningSquad";
 import { loadLiveDashboard } from "./services/liveDashboard";
 import { gameweekHandsOverAt, provisionalAutosubSquad } from "./services/fplRules";
+import { provisionalGameweekPoints, weightedProgress, scoredManagers, benchPoints as currentBenchPoints, captainInfo as captainDisplay } from "./services/liveScoring";
 import { translations } from "./i18n";
 import { buildClubOwnership, buildOwnership, ownershipOf, type ClubOwnership, type Highlight, type PlayerOwnership } from "./services/ownership";
 import { flagOf } from "./services/playerNews";
@@ -27,7 +28,7 @@ import TeamComparison from "./TeamComparison";
 import LivePlayersModal from "./LivePlayersModal";
 import { ManagerSelectionMarks, SelectionPills, highlightStyle } from "./HighlightSelections";
 import { highlightKey, highlightMatches, livePlayerSelections, toggleHighlight, type HighlightSelection } from "./services/highlights";
-import { liveLeagueStandings } from "./services/leagueStandings";
+
 import { pointsForPeriod } from "./services/periodScores";
 import Sources from "./Sources";
 import Ticker from "./Ticker";
@@ -210,7 +211,7 @@ const transferNet = (manager: ManagerRow) => manager.chip === "WC" || manager.ch
   ? manager.wildcardPreviousTeamPoints === undefined ? Number.NaN : manager.gameweekPoints + manager.provisionalBonus - manager.wildcardPreviousTeamPoints
   : manager.transfers.reduce((sum, transfer) => sum + transfer.inPoints - transfer.outPoints, 0) - manager.hit;
 
-const currentBenchPoints = (manager: ManagerRow, autosubs = false) => manager.chip === "BB" ? 0 : provisionalAutosubSquad(manager.squad, autosubs).filter((player) => !player.starter).reduce((sum, player) => sum + player.points + player.bonus, 0);
+
 
 function TransferCell({ manager, language, award, gameweek, onPlayer }: { manager: ManagerRow; language: Language; award?: Award; gameweek: number; onPlayer: (id: number) => void }) {
   const t = translations(language);
@@ -266,44 +267,10 @@ function BenchPointsCell({ manager, label, award, available = true, autosubs = f
   return <div className={`bench-points-cell ${extra}`} data-label={label}><strong className={award ? `award-target award-${award.tone} award-level-${award.level}` : ""}>{total}</strong><span>+{current}</span></div>;
 }
 
-function captainDisplay(manager: ManagerRow, autosubs: boolean) {
-  const effective = provisionalAutosubSquad(manager.squad, autosubs).find((player) => player.captain);
-  const multiplier = manager.chip === "TC" ? 3 : 2;
-  return effective ? { id: effective.id, name: effective.name, points: (effective.points + effective.bonus) * multiplier } : { id: undefined, name: manager.captain, points: manager.captainPoints };
-}
 
-/**
- * What the eleven on screen have scored.
- *
- * FPL applies autosubs only once a fixture is settled, so `pick.multiplier` is still 0 for
- * a bench player who has already come on and `gameweekPoints` is short by whatever he has
- * scored. With the autosubs switch on the table shows the substitution but was still
- * adding up the old eleven — Jankon betoni read 54 against LiveFPL's 56 on 23 Aug, which
- * is Groß's two points sitting in a shirt the total did not count.
- *
- * Gross, like `gameweekPoints`: the hit is taken off once, where it is displayed.
- */
-function provisionalGameweekPoints(manager: ManagerRow, autosubs: boolean) {
-  const squad = provisionalAutosubSquad(manager.squad, autosubs);
-  const scoring = manager.chip === "BB" ? squad : squad.filter((player) => player.starter);
-  return scoring.reduce((sum, player) =>
-    sum + (player.points + player.bonus) * (player.captain ? (manager.chip === "TC" ? 3 : 2) : 1), 0);
-}
 
-function weightedProgress(manager: ManagerRow, autosubs: boolean) {
-  const effectiveSquad = provisionalAutosubSquad(manager.squad, autosubs);
-  const players = manager.chip === "BB" ? effectiveSquad : effectiveSquad.filter((player) => player.starter);
-  return players.reduce((counts, player) => {
-    const weight = player.captain ? (manager.chip === "TC" ? 3 : 2) : 1;
-    const fixtures = player.fixtures ?? [{ state: player.state }];
-    fixtures.forEach((fixture) => {
-      counts.total += weight;
-      if (fixture.state === "finished") counts.finished += weight;
-      if (fixture.state === "live") counts.live += weight;
-    });
-    return counts;
-  }, { finished: 0, live: 0, total: 0 });
-}
+// The league's live scoring lives in services/liveScoring so the desktop widget reads the
+// same projections as this table; see the file for what each function guarantees.
 
 function Movement({ current, previous }: { current: number; previous: number }) {
   if (current === previous || !previous) return <span className="movement neutral">—</span>;
@@ -792,16 +759,9 @@ export default function App() {
   // starting eleven it counts are the ones on screen.
   // Everything below reads this rather than data.managers, so the sort, the awards, the
   // medals and the figures on screen cannot disagree about what a manager has scored.
-  const liveManagers = useMemo(() => {
-    if (showPreviousRound) return data.managers;
-    const scored = data.managers.map((manager) => {
-      const provisional = provisionalGameweekPoints(manager, autosubs);
-      if (provisional <= manager.gameweekPoints) return manager;
-      const gained = provisional - manager.gameweekPoints;
-      return { ...manager, gameweekPoints: provisional, totalPoints: manager.totalPoints + gained };
-    });
-    return data.rosterOnly || data.dataPending ? scored : liveLeagueStandings(scored);
-  }, [data.managers, data.rosterOnly, data.dataPending, autosubs, showPreviousRound]);
+  const liveManagers = useMemo(
+    () => showPreviousRound ? data.managers : scoredManagers(data.managers, autosubs, !data.rosterOnly && !data.dataPending),
+    [data.managers, data.rosterOnly, data.dataPending, autosubs, showPreviousRound]);
 
   const ownership = useMemo(() => buildOwnership(liveManagers, autosubs, !startersOnly), [liveManagers, autosubs, startersOnly]);
   /*

@@ -47,6 +47,12 @@ const copy = {
     rankEstimate: "Arvioitu live-yleissija, laskettu otoksesta koko kentästä", rankStored: "FPL:n oma yleissija, joka ei päivity ottelujen aikana", dataPreview: "GW1-data ei ole vielä avautunut — näkymässä on esikatseludata", transfer: "siirto", transfersCount: "siirtoa", net: "netto", oldTeam: "Vanha", currentTeam: "Nykyinen", nextMatch: "Seuraava peli", fixtures: "GW-ottelut", fixturesPlayed: "pelattu", fixtureUpcoming: "Tulossa", fixtureLive: "Käynnissä", fixtureProvisional: "Alustava", fixtureFinal: "Vahvistettu",
     close: "Sulje", fixtureNoStats: "Tilastot tulevat kun ottelu alkaa", statGoals: "Maalit", statOwnGoals: "Omat maalit", statAssists: "Syötöt", statCards: "Kortit", statBonus: "Bonuspisteet", statBps: "Bps", statDefCon: "Puolustuspisteet", statSaves: "Torjunnat", statPenalties: "Rangaistuspotkut",
     sortBy: "Järjestys", captainPointsLabel: "Kapteenin pisteet", defConNote: "2 pistettä: puolustajat 10:stä, muut 12:sta", defConReached: "Ylitti puolustuspisterajan", bpsNote: "Ratkaisee bonuspisteet, kolme parasta per ottelu",
+    widget: {
+      loading: "Ladataan tietoa…", error: "Tietoa ei ole juuri nyt saatavilla — yritetään automaattisesti.",
+      standings: "Taulukko", alerts: "Huomiot", noAlerts: "Ei huomautettavaa", expand: "Laajenna", collapse: "Supista",
+      leader: "Kärki", liveMatches: "{n} peli käynnissä", playedMatches: "{n}/{total} pelattu", doubt: "Epävarma",
+      owners: "{n} joukkueessa", ownersOne: "1 joukkueessa", openApp: "Avaa sovellus", deadline: "Deadline", nextKickoff: "Seuraava avaus",
+    },
   },
   en: {
     live: "LIVE", preview: "PREVIEW", updated: "Updated", position: "Pos", manager: "Team / manager",
@@ -94,6 +100,12 @@ const copy = {
     rankEstimate: "Estimated live overall rank, from a sample of the whole field", rankStored: "FPL's own overall rank, which does not update while matches run", dataPreview: "GW1 data is not available yet — showing preview data", transfer: "transfer", transfersCount: "transfers", net: "net", oldTeam: "Previous", currentTeam: "Current", nextMatch: "Next game", fixtures: "GW fixtures", fixturesPlayed: "played", fixtureUpcoming: "Upcoming", fixtureLive: "Live", fixtureProvisional: "Provisional", fixtureFinal: "Final",
     close: "Close", fixtureNoStats: "Stats appear once the match kicks off", statGoals: "Goals", statOwnGoals: "Own goals", statAssists: "Assists", statCards: "Cards", statBonus: "Bonus points", statBps: "Bps", statDefCon: "Def. contributions", statSaves: "Saves", statPenalties: "Penalties",
     sortBy: "Sort", captainPointsLabel: "Captain points", defConNote: "2 points: defenders from 10, others from 12", defConReached: "Reached the defensive contribution threshold", bpsNote: "Decides bonus points, top three per match",
+    widget: {
+      loading: "Loading data…", error: "Data is not available right now — retrying automatically.",
+      standings: "Table", alerts: "Alerts", noAlerts: "Nothing to note", expand: "Expand", collapse: "Collapse",
+      leader: "Leader", liveMatches: "{n} matches live", playedMatches: "{n}/{total} played", doubt: "Doubtful",
+      owners: "in {n} teams", ownersOne: "in 1 team", openApp: "Open the app", deadline: "Deadline", nextKickoff: "Next kickoff",
+    },
   },
 } as const;
 

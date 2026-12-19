@@ -39,8 +39,8 @@ const liveFields: Array<[keyof PlayerLiveStats, string, string]> = [
   ["expected_goals_conceded", "Odotetut päästetyt · xGC", "Expected goals conceded · xGC"],
 ];
 
-export default function PlayerModal({ selection, data, language, autosubs, onCompare, onClose }: {
-  selection: { id: number; managerId?: number }; data: DashboardData; language: Language; autosubs: boolean; onCompare: (id: number) => void; onClose: () => void;
+export default function PlayerModal({ selection, data, language, autosubs, onCompare, onClose, embedded = false }: {
+  selection: { id: number; managerId?: number }; data: DashboardData; language: Language; autosubs: boolean; onCompare: (id: number) => void; onClose: () => void; embedded?: boolean;
 }) {
   const fi = language === "fi";
   const [failedPortrait, setFailedPortrait] = useState<string | null>(null);
@@ -54,7 +54,7 @@ export default function PlayerModal({ selection, data, language, autosubs, onCom
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    if (!embedded) document.body.style.overflow = "hidden";
     dialog.current?.focus();
     const keyboard = (e: KeyboardEvent) => {
       if (e.key === "Escape") { close.current(); return; }
@@ -98,8 +98,7 @@ export default function PlayerModal({ selection, data, language, autosubs, onCom
   const season = data.playerStats?.find((p) => p.id === player.id);
   const breakdown = playerFixtureBreakdown(player, data.fixtures);
   const explained = (breakdown ?? []).reduce((sum, f) => sum + f.stats.reduce((n, s) => n + s.points, 0), 0);
-  return createPortal(<div className="player-modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-    <div className="player-modal player-details-modal" ref={dialog} role="dialog" aria-modal="true" aria-labelledby="player-modal-title" tabIndex={-1}>
+  const content = <div className="player-modal player-details-modal" ref={dialog} role="dialog" aria-modal="true" aria-labelledby="player-modal-title" tabIndex={-1}>
       <header className={`player-modal-head ${showPortrait ? "has-portrait" : ""}`}><span className="player-modal-avatar"><img className={showPortrait ? "player-portrait" : ""} src={showPortrait ? portrait! : shirt} onError={showPortrait ? () => setFailedPortrait(portrait) : undefined} referrerPolicy="no-referrer" alt="" /></span>
         <div><small>{player.club} · {player.position} · £{player.cost.toFixed(1)}m</small><h2 id="player-modal-title">{player.name}</h2></div>
         <div className="player-modal-actions"><button className="player-compare-open" aria-label={fi ? "Vertaa pelaajia" : "Compare players"} onClick={() => onCompare(player.id)} aria-haspopup="dialog"><Scale size={16} /><span>{fi ? "Vertaa" : "Compare"}</span></button><button onClick={onClose} aria-label={fi ? "Sulje pelaajatiedot" : "Close player details"}><X size={21} /></button></div>
@@ -165,6 +164,7 @@ export default function PlayerModal({ selection, data, language, autosubs, onCom
           </tr>)}</tbody></table></div>}
         </section>}
       </div>
-    </div>
-  </div>, document.querySelector(".app-shell") ?? document.body);
+    </div>;
+  return embedded ? <div className="player-modal-overlay">{content}</div>
+    : createPortal(<div className="player-modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>{content}</div>, document.querySelector(".app-shell") ?? document.body);
 }

@@ -84,7 +84,7 @@ function Item({ event, owners, language, fresh, onPlayer }: { event: FeedEvent; 
   </span>;
 }
 
-export default function Ticker({ data, language, autosubs, demo, onPlayer }: { data: DashboardData; language: Language; autosubs: boolean; demo?: boolean; onPlayer?: (id: number) => void }) {
+export default function Ticker({ data, language, autosubs, demo, onPlayer, onFresh }: { data: DashboardData; language: Language; autosubs: boolean; demo?: boolean; onPlayer?: (id: number) => void; onFresh?: (ids: string[]) => void }) {
   const t = translations(language);
   const [events, setEvents] = useState<FeedEvent[] | null>(data.feed ?? null);
   const [open, setOpen] = useState(false);
@@ -148,6 +148,9 @@ export default function Ticker({ data, language, autosubs, demo, onPlayer }: { d
     for (const id of ids) seen.current.add(id);
     if (!arrived.length) return;
     setFresh(arrived);
+    // The same announcement other components can listen to: future point-change
+    // animations subscribe here instead of re-detecting events themselves.
+    onFresh?.(arrived);
     const timer = window.setTimeout(() => setFresh([]), 25_000);
     return () => window.clearTimeout(timer);
   }, [events]);
