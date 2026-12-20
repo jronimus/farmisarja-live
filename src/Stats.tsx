@@ -1,3 +1,4 @@
+import {Share} from "./Share";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { ArrowDown, ArrowUp, Clock3, Filter, Info, Scale, Search, SlidersHorizontal, Star, X } from "lucide-react";
 import { translations } from "./i18n";
@@ -218,6 +219,7 @@ export default function Stats({ data, language, autosubs, onPlayer, onCompare }:
 
   return <section className="price-page stats-page">
     <div className="price-filters">
+      <Share capture=".stats-grid" fi={language==="fi"} title={t.navStats+" · "+windowLabel} path="#/tilastot" />
       <label className="price-search">
         <Search />
         <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t.searchPlayer} aria-label={t.searchPlayer} />

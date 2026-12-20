@@ -1,3 +1,4 @@
+import {Share} from "./Share";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock3, ExternalLink, Globe, Medal, Search, Scale, TriangleAlert, Users, X } from "lucide-react";
@@ -451,7 +452,7 @@ const RumourContext = createContext<ShirtMarks>({
   rumours: new Map(), absences: new Map(), lineups: { starting: new Set(), benched: new Set(), unavailable: new Map() },
 });
 
-type View = "table" | "prices" | "news" | "stats" | "sources";
+type View = "preview" | "table" | "prices" | "news" | "stats" | "sources";
 
 /**
  * Three destinations, still no router: Pages serves this from a subpath and the hash
@@ -459,6 +460,7 @@ type View = "table" | "prices" | "news" | "stats" | "sources";
  */
 function viewFromHash(): View {
   const hash = location.hash.replace(/^#\/?/, "");
+  if (hash === "ennakko") return "preview";
   if (hash === "hinnat") return "prices";
   if (hash === "uutiset") return "news";
   if (hash === "tilastot") return "stats";
@@ -630,7 +632,10 @@ export default function App() {
   const [archiveError, setArchiveError] = useState(false);
   const showPreviousRound = archiveWeek !== null && view === "table";
   const data = view === "table" && showPreviousRound && archiveData ? archiveData : latestData;
-  const planningAvailable = isPlanningPeriod(latestData, now);
+  const planningAvailable = isPlanningPeriod(latestData,now);
+  const [previewGW, setPreviewGW] = useState<number|null>(null);
+  const canPreview = !!latestData.nextEvent && latestData.nextEvent.gameweek > latestData.gameweek && now < Date.parse(latestData.nextEvent.deadline) && !latestData.dataPending;
+  const earlyPreview = canPreview && !planningAvailable && previewGW === latestData.nextEvent?.gameweek && view==="table" && !showPreviousRound;
   // Select the preview once when its handover gate opens; later browsing stays manual.
   useEffect(() => {
     if (planningAvailable) { setArchiveWeek(null); setArchiveData(null); setArchiveError(false); setArchiveLoading(false); }
@@ -648,11 +653,27 @@ export default function App() {
     }).catch(() => { if (active) setArchiveError(true); }).finally(() => { if (active) setArchiveLoading(false); });
     return () => { active = false; };
   }, [archiveWeek, latestData.gameweek, demoMode]);
-  const planningPeriod = planningAvailable && !showPreviousRound;
+  const planningPeriod = (planningAvailable && !showPreviousRound) || earlyPreview;
   useEffect(() => {
     if ((planningPeriod && ["captainPoints", "gameweekPoints", "upcoming"].includes(sort)) || (!planningPeriod && sort === "freeTransfersAfter")) { setSort("position"); setDirection("asc"); }
   }, [planningPeriod, sort]);
   const [liveReady, setLiveReady] = useState(demoMode);
+  const sharedOpened=useRef(false);
+  useEffect(()=>{
+    if(!liveReady||sharedOpened.current||demoMode)return;
+    sharedOpened.current=true;
+    const params=new URLSearchParams(location.search);
+    const ids=(params.get("compare")??"").split(",").map(Number).filter(id=>latestData.players?.some(p=>p.id===id));
+    const player=Number(params.get("player")),form=Number(params.get("form")),gw=Number(params.get("gw"));
+    if(import.meta.env.DEV && params.has("solio") && latestData.nextEvent)setPreviewGW(latestData.nextEvent.gameweek);
+    if(ids.length){setComparisonPlayerIds([...new Set(ids)]);setPlayerComparisonOpen(true)}
+    else if(latestData.players?.some(p=>p.id===player))setSelectedPlayer({id:player});
+    else if(latestData.managers.some(m=>m.id===form))setFormOpen(form);
+    else if(params.has("team"))setTeamComparisonOpen(true);
+    else if(params.get("section")==="live" && livePlayerSelections(latestData.managers).length)setLivePlayersOpen(true);
+    else if(gw===latestData.nextEvent?.gameweek)setPreviewGW(gw);
+    else if(gw>=1&&gw<=archiveLast)setArchiveWeek(gw);
+  },[liveReady,latestData,demoMode,archiveLast]);
   const [liveError, setLiveError] = useState<string | null>(null);
   // FPL answers 5xx for a while around the deadline; only surface an error once it keeps failing.
   const failureCount = useRef(0);
@@ -971,9 +992,10 @@ export default function App() {
         </div>
         <div className="toolbar-toggles">
           <div className="round-browser" aria-label={language === "fi" ? "Selaa kierroksia" : "Browse gameweeks"}>
-            <button disabled={archiveLoading || (archiveWeek !== null ? archiveWeek <= archiveFirst : (planningPeriod ? archiveLast : Math.min(archiveLast, latestData.gameweek - 1)) < archiveFirst)} aria-label={language === "fi" ? "Edellinen kierros" : "Previous gameweek"} onClick={() => { setPeriod("total"); setArchiveWeek(archiveWeek === null ? planningPeriod ? archiveLast : Math.min(archiveLast, latestData.gameweek - 1) : archiveWeek - 1); }}><ChevronLeft size={17} /></button>
+            <button disabled={archiveLoading || (!earlyPreview && (archiveWeek !== null ? archiveWeek <= archiveFirst : (planningPeriod ? archiveLast : Math.min(archiveLast, latestData.gameweek - 1)) < archiveFirst))} aria-label={language === "fi" ? "Edellinen kierros" : "Previous gameweek"} onClick={() => { if(earlyPreview){setPreviewGW(null);return;} setPeriod("total"); setArchiveWeek(archiveWeek === null ? planningPeriod ? archiveLast : Math.min(archiveLast, latestData.gameweek - 1) : archiveWeek - 1); }}><ChevronLeft size={17} /></button>
+            {!screenshotMode&&<Share capture=".league-table" renderCapture={() => <div className="app-shell" data-page="table" data-mobile-details="on" data-screenshot="false"><main>{renderTable(true)}</main></div>} fi={language==="fi"} title={t.navTable+" · GW "+data.gameweek+(earlyPreview&&!data.pointsFinalized?(language==="fi"?" · Kierros kesken":" · In progress"):"")+(period==="total"?"":" · "+monthLabel(period))} path={(showPreviousRound || planningPeriod ? "?gw="+data.gameweek : "")+"#/"} />}
             <span aria-live="polite">{archiveLoading ? (language === "fi" ? "Ladataan…" : "Loading…") : archiveWeek === null ? planningPeriod ? `GW ${latestData.nextEvent?.gameweek}` : `GW ${latestData.gameweek}` : `GW ${data.gameweek}`}</span>
-            <button disabled={archiveLoading || archiveWeek === null} aria-label={language === "fi" ? "Seuraava kierros" : "Next gameweek"} onClick={() => setArchiveWeek(archiveWeek !== null && archiveWeek < (planningAvailable ? archiveLast : latestData.gameweek - 1) ? archiveWeek + 1 : null)}><ChevronRight size={17} /></button>
+            <button disabled={archiveLoading || (archiveWeek === null && (!canPreview || planningPeriod))} aria-label={language === "fi" ? "Seuraava kierros" : "Next gameweek"} onClick={() => { if(archiveWeek===null && canPreview){setPreviewGW(latestData.nextEvent!.gameweek);return;} setArchiveWeek(archiveWeek !== null && archiveWeek < (planningAvailable ? archiveLast : latestData.gameweek - 1) ? archiveWeek + 1 : null); }}><ChevronRight size={17} /></button>
 
           </div>
           {!planningPeriod && <StateToggle label={t.details} checked={mobileDetails} onChange={setMobileDetails} className="details-toggle" />}
@@ -981,21 +1003,30 @@ export default function App() {
         </div>
       </div>);
 
-  const leagueTable = data.dataPending ? <section className="data-pending" role="status">
+  // A preview uses the latest scored round's data, but its transfer-focused
+  // columns belong only to the dashboard. Share the standard standings instead.
+  function renderTable(sharing: boolean) {
+    const planning = planningPeriod && !sharing;
+    const tableSort = sharing ? "position" : sort;
+    const rows = sharing ? [...liveManagers].sort((a, b) => {
+      const rank = (manager: typeof a) => period === "total" ? manager.position : periodRanks.get(manager.id) ?? Infinity;
+      return rank(a) - rank(b);
+    }) : managers;
+    return data.dataPending ? <section className="data-pending" role="status">
         <Clock3 />
         <strong>{language === "fi" ? "Peliviikon joukkueita päivitetään" : "Gameweek teams are being updated"}</strong>
         <span>{language === "fi" ? "Taulukko avautuu automaattisesti heti, kun FPL-data on saatavilla." : "The table will open automatically as soon as the FPL data is available."}</span>
-      </section> : <section className={`league-table ${planningPeriod ? "planning-league-table" : ""}`}>
-        <div className="table-head">{headers.map(([label, key, note], index) => <SortHeader key={`${label}-${index}`} label={label} note={note} sortKey={key} active={sort} direction={direction} onSort={handleSort} />)}</div>
-        <div className="rows" ref={animatedRows}>
+      </section> : <section className={`league-table ${planning ? "planning-league-table" : ""}`}>
+        {!sharing && <div className="table-head">{headers.map(([label, key, note], index) => <SortHeader key={`${label}-${index}`} label={label} note={note} sortKey={key} active={tableSort} direction={direction} onSort={handleSort} />)}</div>}
+        <div className="rows" ref={sharing ? undefined : animatedRows}>
           <div className="mobile-simple-head">
             <b>{t.position}</b><b>{t.manager}</b>
             {/* Sorted, the card carries one figure, so the head names that column rather
                 than the two it replaced. */}
-            {sort === "position" ? <><b>GW</b><b>{periodLabel}</b></> : <b className="head-sorted">{columnLabel[sort]}</b>}
+            {tableSort === "position" ? <><b>GW</b><b>{periodLabel}</b></> : <b className="head-sorted">{columnLabel[tableSort]}</b>}
           </div>
-          {managers.map((manager) => {
-            const open = expanded === manager.id;
+          {rows.map((manager) => {
+            const open = !sharing && expanded === manager.id;
             const displayedGwPoints = manager.gameweekPoints + manager.provisionalBonus - manager.hit;
             const captain = captainDisplay(manager, autosubs);
             // The estimate is looked up on the very total the row prints, so the two can
@@ -1028,7 +1059,7 @@ export default function App() {
             const gwMedalRank = awardsAvailable ? gwMedalRanks.get(manager.id) : undefined;
             const picked = ownershipOf(manager, null, autosubs, !startersOnly);
             // Marks the one cell the compact phone card keeps when a sort is chosen.
-            const metric = (key: SortKey) => sort === key ? "sorted-metric" : "";
+            const metric = (key: SortKey) => tableSort === key ? "sorted-metric" : "";
             /**
              * The line under the manager, when the sort makes something else worth saying
              * there. The captain line already explains a captain or gameweek sort, so those
@@ -1040,18 +1071,18 @@ export default function App() {
               const totalNow = periodScores.get(manager.id) == null ? "—" : number.format(periodScores.get(manager.id)!);
               // Sorting replaces the gameweek and season figures with one column, so where
               // the sort has nothing of its own to add, this line hands those two back.
-              if (sort === "captainPoints") return <><i>GW</i><b>{displayedGwPoints}</b><i>{t.total}</i><b>{totalNow}</b></>;
-              if (sort === "gameweekPoints") return <><i>{t.total}</i><b>{totalNow}</b></>;
-              if (sort === "teamValue") {
+              if (tableSort === "captainPoints") return <><i>GW</i><b>{displayedGwPoints}</b><i>{t.total}</i><b>{totalNow}</b></>;
+              if (tableSort === "gameweekPoints") return <><i>{t.total}</i><b>{totalNow}</b></>;
+              if (tableSort === "teamValue") {
                 const change = Math.round((manager.teamValue - manager.previousTeamValue) * 10) / 10;
                 return change === 0 ? null : <b className={change > 0 ? "positive" : "negative"}>{signed(change)}m</b>;
               }
               // The column totals the season; this is what the running gameweek added.
-              if (sort === "benchPointsBeforeGw") {
+              if (tableSort === "benchPointsBeforeGw") {
                 const current = currentBenchPoints(manager, autosubs);
                 return <><i>GW</i><b className={current > 0 ? "positive" : ""}>+{current}</b></>;
               }
-              if (sort === "seasonTransfers") {
+              if (tableSort === "seasonTransfers") {
                 return <><i>GW</i><b>{manager.transfers.length}</b>{manager.hit > 0 && <b className="negative">−{manager.hit}</b>}</>;
               }
               // Nothing for "Pelattu": that cell already carries both the count and the LIVE
@@ -1061,12 +1092,12 @@ export default function App() {
             return <div data-manager-id={manager.id} className={`manager-block ${open ? "open" : ""} ${data.rosterOnly ? "roster-only" : ""} ${picked.owns ? "owns-picked" : ""} ${picked.captains ? "captains-picked" : ""} ${picked.benched ? "benches-picked" : ""}`} key={manager.id}>
               <div className="manager-row" onClick={() => setExpanded(open ? null : manager.id)}>
                 <div className="position-cell"><button aria-label="Expand squad">{open ? <ChevronDown /> : <ChevronRight />}</button><strong>{period === "total" ? manager.position : periodRanks.get(manager.id) ?? "—"}</strong>{period === "total" && !data.rosterOnly && <Movement current={manager.position} previous={manager.previousPosition} />}{!data.rosterOnly && shownRank > 0 && hasSeasonPoints && <small className={`position-or ${rankClass}`} title={`OR ${estimated ? "~" : ""}${number.format(shownRank)} · ${rankTitle}`}><span className="position-or-prefix">OR </span><span className="position-or-value">{estimated ? "~" : ""}{compactRank(shownRank)}</span></small>}</div>
-                <div className="manager-cell"><a className={picked.owns ? "picked-name" : ""} href={`https://fantasy.premierleague.com/entry/${manager.id}/event/${data.gameweek}`} onClick={(event) => event.stopPropagation()} target="_blank" rel="noreferrer">{manager.teamName}</a><span className="manager-meta-line" title={manager.managerName}><span className="manager-name">{manager.managerName}</span></span>{!data.rosterOnly && !planningPeriod && <span className="mobile-captain"><b className={manager.chip === "TC" ? "triple" : ""}>C</b><strong className={picked.captains ? "picked-name" : ""}>{captain.name}</strong><em>{captain.points} pts</em></span>}{sortMeta && <span className="mobile-sort-meta">{sortMeta}</span>}{/* The tilde is the whole disclaimer. A rank read off a sample is not FPL's number and
+                <div className="manager-cell"><a className={picked.owns ? "picked-name" : ""} href={`https://fantasy.premierleague.com/entry/${manager.id}/event/${data.gameweek}`} onClick={(event) => event.stopPropagation()} target="_blank" rel="noreferrer">{manager.teamName}</a><span className="manager-meta-line" title={manager.managerName}><span className="manager-name">{manager.managerName}</span></span>{!data.rosterOnly && !planning && <span className="mobile-captain"><b className={manager.chip === "TC" ? "triple" : ""}>C</b><strong className={picked.captains ? "picked-name" : ""}>{captain.name}</strong><em>{captain.points} pts</em></span>}{sortMeta && <span className="mobile-sort-meta">{sortMeta}</span>}{/* The tilde is the whole disclaimer. A rank read off a sample is not FPL's number and
                     must not be printed as though it were. */}
                   {!data.rosterOnly && shownRank > 0 && hasSeasonPoints && <small className={rankClass} title={rankTitle}>OR {estimated ? "~" : ""}{number.format(shownRank)}</small>}</div>
-                {!planningPeriod && <><div className={`captain-cell ${captainAward ? "award-cell" : ""} ${metric("captainPoints")}`} data-label={sort === "captainPoints" ? captain.name : t.captain}><strong className={picked.captains ? "picked-name" : ""}>{captain.id === undefined ? captain.name : <button className="player-name-link" onClick={(event) => { event.stopPropagation(); setSelectedPlayer({ id: captain.id!, managerId: manager.id }); }}>{captain.name}</button>}</strong><span className={captainAward ? `award-target award-${captainAward.tone} award-level-${captainAward.level}` : ""}>{captain.points} pts</span></div>
+                {!planning && <><div className={`captain-cell ${captainAward ? "award-cell" : ""} ${metric("captainPoints")}`} data-label={tableSort === "captainPoints" ? captain.name : t.captain}><strong className={picked.captains ? "picked-name" : ""}>{captain.id === undefined ? captain.name : <button className="player-name-link" onClick={(event) => { event.stopPropagation(); setSelectedPlayer({ id: captain.id!, managerId: manager.id }); }}>{captain.name}</button>}</strong><span className={captainAward ? `award-target award-${captainAward.tone} award-level-${captainAward.level}` : ""}>{captain.points} pts</span></div>
                 <TransferCell manager={manager} language={language} award={transferAward} gameweek={data.gameweek} onPlayer={(id) => setSelectedPlayer({ id, managerId: manager.id })} /></>}
-                {planningPeriod && <div className="free-transfers-cell" data-label={language === "fi" ? "Ilmaiset siirrot" : "Free transfers"}><strong>{manager.freeTransfersAfter ?? "—"}</strong></div>}
+                {planning && <div className="free-transfers-cell" data-label={language === "fi" ? "Ilmaiset siirrot" : "Free transfers"}><strong>{manager.freeTransfersAfter ?? "—"}</strong></div>}
                 <SeasonTransfersCell manager={manager} label={t.seasonTransfers} extra={metric("seasonTransfers")} />
                 <ChipsCell manager={manager} label={t.chips} />
                 <TeamValueCell manager={manager} label={t.teamValue} award={valueAward} available={!data.rosterOnly} extra={metric("teamValue")} />
@@ -1089,17 +1120,19 @@ export default function App() {
                     </em>}
                   </button>}
                 </div>
-                {!planningPeriod && <><div className={`points-cell ${gwAward ? "award-cell" : ""} ${metric("gameweekPoints")}`} data-label={t.gwPoints}><span className={`gw-score ${manager.chip ? `has-chip ${chipClass(manager.chip)}` : ""} ${gwMedalRank ? `has-medal medal-rank-${gwMedalRank}` : ""}`}>{gwMedalRank && <Medal aria-label={language === "fi" ? `Kierroksen ${gwMedalRank}. paras` : `Gameweek rank ${gwMedalRank}`} />}<LiveNumber value={displayedGwPoints} />{manager.chip && <b>{manager.chip}</b>}</span><span className={`points-formula ${manager.hit > 0 ? "" : "empty"}`}>{manager.hit > 0 ? <>({manager.gameweekPoints + manager.provisionalBonus} <b>− {manager.hit}</b> = {displayedGwPoints})</> : " "}</span></div>
+                {!planning && <><div className={`points-cell ${gwAward ? "award-cell" : ""} ${metric("gameweekPoints")}`} data-label={t.gwPoints}><span className={`gw-score ${manager.chip ? `has-chip ${chipClass(manager.chip)}` : ""} ${gwMedalRank ? `has-medal medal-rank-${gwMedalRank}` : ""}`}>{gwMedalRank && <Medal aria-label={language === "fi" ? `Kierroksen ${gwMedalRank}. paras` : `Gameweek rank ${gwMedalRank}`} />}<LiveNumber value={displayedGwPoints} />{manager.chip && <b>{manager.chip}</b>}</span><span className={`points-formula ${manager.hit > 0 ? "" : "empty"}`}>{manager.hit > 0 ? <>({manager.gameweekPoints + manager.provisionalBonus} <b>− {manager.hit}</b> = {displayedGwPoints})</> : " "}</span></div>
                 <div className={`progress-cell ${metric("upcoming")}`} data-label={t.progress}><ManagerSelectionMarks selected={shownSelections} manager={manager} language={language} autosubs={autosubs} includeBench={!startersOnly} live={liveSelection} />{!data.rosterOnly && (progress.finished === progress.total && progress.live === 0 ? <strong className={data.pointsFinalized ? "is-final" : "is-provisional"}>{data.pointsFinalized ? t.fixtureFinal : t.fixtureProvisional}</strong> : <><span className={`progress-summary ${!liveSelection && shownSelections.length === 0 ? "progress-stacked" : ""}`}>({progress.finished}/{progress.total}){progress.live > 0 && <small> + <b>{progress.live}</b> LIVE</small>}</span></>)}</div></>}
-                <div className="total-cell" data-label={period === "total" ? t.total : monthLabel(period)}><LiveNumber value={periodScores.get(manager.id) ?? null} format={number.format} /></div>
+                <div className="total-cell" data-label={period === "total" ? t.total : monthLabel(period)}><LiveNumber value={periodScores.get(manager.id) ?? null} format={number.format} />{!sharing && earlyPreview &&<small className="preview-gw-score">GW {data.gameweek} · {displayedGwPoints}</small>}</div>
               </div>
               <SquadDisclosure open={open}>{data.rosterOnly
                 ? <div className="squad-panel squad-unavailable">{language === "fi" ? "Pelaajat tulevat näkyviin, kun peliviikon deadline on sulkeutunut." : "Players will appear after the gameweek deadline has passed."}</div>
-                : <Squad planning={planningPeriod ? data : undefined} onPlayer={(id) => setSelectedPlayer({ id, managerId: manager.id })} manager={manager} language={language} autosubs={autosubs} selections={shownSelections} />}</SquadDisclosure>
+                : <Squad planning={planning ? data : undefined} onPlayer={(id) => setSelectedPlayer({ id, managerId: manager.id })} manager={manager} language={language} autosubs={autosubs} selections={shownSelections} />}</SquadDisclosure>
             </div>;
           })}
         </div>
       </section>;
+  }
+  const leagueTable = renderTable(false);
 
   // The capture waits for .sc-card, so an unready card renders nothing rather than a half card.
   // liveManagers, not data.managers: FPL leaves `pick.multiplier` at 0 for a bench player
@@ -1119,6 +1152,7 @@ export default function App() {
           takes its own full-width row under it on a phone. */}
       <nav className="top-nav" aria-label={t.navTable}>
         <a href="#/" className={view === "table" ? "active" : ""} aria-current={view === "table" ? "page" : undefined}>{t.navTable}</a>
+        <a href="#/ennakko" className={view === "preview" ? "active" : ""} aria-current={view === "preview" ? "page" : undefined}>{language==="fi"?"Ennakko":"Preview"}</a>
         <a href="#/hinnat" className={view === "prices" ? "active" : ""} aria-current={view === "prices" ? "page" : undefined}>{t.navPrices}</a>
         <a href="#/uutiset" className={view === "news" ? "active" : ""} aria-current={view === "news" ? "page" : undefined}>{t.navNews}</a>
         <a href="#/tilastot" className={view === "stats" ? "active" : ""} aria-current={view === "stats" ? "page" : undefined}>{t.navStats}</a>
@@ -1143,9 +1177,9 @@ export default function App() {
       </div>
     </header>
 
-    {liveReady && !liveError && !planningPeriod && !showPreviousRound && <Ticker data={data} language={language} autosubs={autosubs} demo={demoMode} onPlayer={(id) => setSelectedPlayer({ id })} />}
+    {liveReady && !liveError && view !== "preview" && !planningPeriod && !showPreviousRound && <Ticker data={data} language={language} autosubs={autosubs} demo={demoMode} onPlayer={(id) => setSelectedPlayer({ id })} />}
     {liveReady && !liveError && showPreviousRound && <div className="planning-deadline-band archive-band"><CalendarDays size={13} /><b>GW {data.gameweek} · {language === "fi" ? "Lopputilanne" : "Final standings"}</b>{planningDemo && <small>DEMO</small>}</div>}
-    {liveReady && !liveError && planningPeriod && <div className="planning-deadline-band"><Clock3 size={13} /><b>GW {data.nextEvent?.gameweek} · {language === "fi" ? "Ennakko" : "Preview"}</b><span>{new Intl.DateTimeFormat(language === "fi" ? "fi-FI" : "en-GB", { weekday: "long", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(data.nextEvent!.deadline))}</span>{planningDemo && <small>DEMO</small>}</div>}
+    {liveReady && !liveError && planningPeriod && view !== "preview" && <div className="planning-deadline-band"><Clock3 size={13} /><b>GW {data.nextEvent?.gameweek} · Deadline</b><span>{new Intl.DateTimeFormat(language === "fi" ? "fi-FI" : "en-GB", { weekday: "long", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(data.nextEvent!.deadline))}</span>{earlyPreview&&<strong>GW {data.gameweek} · {data.pointsFinalized?(language==="fi"?"Pisteet vahvistettu":"Final points"):(language==="fi"?"Kierros kesken · pisteet päivittyvät":"In progress · scores updating")}</strong>}{planningDemo && <small>DEMO</small>}</div>}
 
     {demoMode && !planningDemo && <aside className="demo-notice"><strong>DEMO · {planningDemo ? "GW 25" : "LIVE"}</strong><span>{planningDemo ? language === "fi" ? "Kierrosten välinen näkymä · kuvitteelliset tiedot ja uutiset." : "Between-rounds view · fictional data and headlines." : language === "fi" ? "3 kuvitteellista ottelua käynnissä. Voit kokeilla Live-valintaa tai valita pelaajat itse." : "3 simulated matches in progress. Try Live or select players individually."}</span><a href={window.location.pathname}>{language === "fi" ? "Takaisin oikeisiin tietoihin" : "Back to real data"}</a></aside>}
     <main>{liveError ? <section className="data-pending data-error" role="alert">
@@ -1153,6 +1187,7 @@ export default function App() {
       <span>{liveError}</span>
       <small>{language === "fi" ? "Uutta yritystä tehdään automaattisesti. Vanhentunutta tai demodataa ei näytetä." : "Retrying automatically. Stale or demo data is not shown."}</small>
     </section> : !liveReady ? <div className="initial-loading" aria-label={language === "fi" ? "Ladataan FPL-dataa" : "Loading FPL data"} />
+      : view === "preview" ? <PlanningDashboard previewOnly data={{ ...data, managers: liveManagers }} language={language} demoArticles={planningDemo ? planningDemoArticles : undefined} onForm={setFormOpen} onPlayer={(id) => setSelectedPlayer({ id })} autosubs={autosubs} />
       : view === "prices" ? <PriceChanges data={data} language={language} autosubs={autosubs} />
       : view === "news" ? <TeamNews data={data} language={language} />
       : view === "stats" ? <Stats onPlayer={(id) => setSelectedPlayer({ id })} onCompare={() => setPlayerComparisonOpen(true)} data={data} language={language} autosubs={autosubs} />

@@ -1,3 +1,4 @@
+import {Share} from "./Share";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Clock3, Filter, History, LineChart, Lock, Search } from "lucide-react";
 import { translations } from "./i18n";
@@ -81,11 +82,11 @@ function Owners({ owners, row, coming, language }: { owners: PlayerOwner[]; row:
 
 export default function PriceChanges({ data, language, autosubs }: { data: DashboardData; language: Language; autosubs: boolean }) {
   const t = translations(language);
-  const [tab, setTab] = useState<Tab>("market");
+  const [tab, setTab] = useState<Tab>(()=>new URLSearchParams(globalThis.location?.search).get("prices")==="history"?"history":"market");
   const [search, setSearch] = useState("");
   const [position, setPosition] = useState("");
   const [club, setClub] = useState("");
-  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(()=>new URLSearchParams(globalThis.location?.search).get("night")==="1");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [manager, setManager] = useState("");
   // Everything, like FPL's own page. Splitting risers from fallers is a filter, not a
@@ -258,6 +259,7 @@ export default function PriceChanges({ data, language, autosubs }: { data: Dashb
     </Panel>}
     <div className="price-filters">
       <Tabs tab={tab} setTab={setTab} language={language} />
+      {tab==="market"&&<Share capture=".price-table" fi={language==="fi"} title={t.navPrices+" · "+t.priceProgress} path="#/hinnat" />}
       <button className="price-summary-open" aria-haspopup="dialog" onClick={() => setSummaryOpen(true)} title={language === "fi" ? "Avaa yön hintamuutokset" : "Open tonight’s price changes"}><Countdown deadline={nextPriceDeadline(market, now)} language={language} /><span>{language === "fi" ? "Yön muutokset" : "Tonight’s changes"}</span></button>
       <label className="price-search">
         <Search />

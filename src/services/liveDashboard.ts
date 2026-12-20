@@ -561,6 +561,10 @@ export async function loadLiveDashboard(requestedGameweek?: number): Promise<Das
       || (fixtureList.length > 0 && fixtureList.every((fixture) => fixture.status === "final")),
     activeMonths: startedMonths,
     fixtures: fixtureList,
+    completedFixtures: fixtures.filter((fixture) => fixture.event !== null && fixture.event <= event.id && fixture.finished && fixture.kickoff_time).map((fixture) => ({
+      gameweek: fixture.event!, home: teamsById.get(fixture.team_h)?.short_name ?? "UNK", away: teamsById.get(fixture.team_a)?.short_name ?? "UNK",
+      homeDifficulty: fixture.team_h_difficulty, awayDifficulty: fixture.team_a_difficulty, kickoff: fixture.kickoff_time,
+    })),
     planningFixtures: fixtures.filter((fixture) => fixture.event !== null && fixture.event > event.id && fixture.event <= event.id + 8).map((fixture) => ({
       gameweek: fixture.event!, home: teamsById.get(fixture.team_h)?.short_name ?? "UNK", away: teamsById.get(fixture.team_a)?.short_name ?? "UNK",
       homeDifficulty: fixture.team_h_difficulty, awayDifficulty: fixture.team_a_difficulty, kickoff: fixture.kickoff_time,

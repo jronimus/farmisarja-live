@@ -15,10 +15,13 @@ export default function SquadComparisonModal({ data, language, autosubs: initial
   const [localIds, setLocalIds] = useState<number[]>(() => data.managers.filter((m) => m.squad.length).slice(0, 2).map((m) => m.id));
   const ids = selectedIds ?? localIds;
   const setIds = onSelectedIds ?? setLocalIds;
-  const [onlyDifferences, setOnlyDifferences] = useState(false);
-  const [starters, setStarters] = useState(true);
-  const [ownershipOrder, setOwnershipOrder] = useState(false);
-  const [autosubs, setAutosubs] = useState(initialAutosubs);
+  const query = new URLSearchParams(globalThis.location?.search);
+  const filters = query.get("tab") === "squads" ? query.get("filters") : null;
+  const initialOption = (index: number, fallback: boolean) => filters && /^[01]{4}$/.test(filters) ? filters[index] === "1" : fallback;
+  const [onlyDifferences, setOnlyDifferences] = useState(initialOption(0, false));
+  const [starters, setStarters] = useState(initialOption(1, true));
+  const [ownershipOrder, setOwnershipOrder] = useState(initialOption(3, false));
+  const [autosubs, setAutosubs] = useState(initialOption(2, initialAutosubs));
   const teams = comparisonManagers(ids.map((id) => data.managers.find((m) => m.id === id)).filter((m): m is ManagerRow => Boolean(m)), autosubs);
   const rows = compareSquads(teams, starters);
   const shared = new Map(rows.map((row) => [row.player.id, row.picks.size]));

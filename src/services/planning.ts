@@ -13,6 +13,7 @@ export function planningClubName(data: DashboardData, club: string): string {
 }
 export interface PlanningHighlight {
   id: string; title: string; label: string; tone: "mint" | "purple" | "gold";
+  filters?: {key:string;label:string}[]; activeFilter?:string;
   compact?: boolean;
   note?: string;
   hero?: boolean;

@@ -1,3 +1,4 @@
+import {Share} from "./Share";
 import { useEffect, useMemo, useState } from "react";
 import { Clock3, ExternalLink } from "lucide-react";
 import { translations } from "./i18n";
@@ -138,6 +139,7 @@ function Articles({ pressers, named, language }: { pressers: Presser[]; named: M
       </button>)}
     </div>}
 
+    <Share capture=".article-list" fi={language==="fi"} title={t.navNews} path="?section=articles#/uutiset" />
     <div className="article-list">
       {shown.map((article) => <a
         className="article-row"
@@ -192,7 +194,7 @@ export type RumourOwner = { name: string; club: string; position: string; owners
  */
 export default function TeamNews({ data, language }: { data: DashboardData; language: Language }) {
   const t = translations(language);
-  const [section, setSection] = useState<Section>("availability");
+  const [section, setSection] = useState<Section>(()=>new URLSearchParams(globalThis.location?.search).get("section")==="articles"?"articles":"availability");
   const [scope, setScope] = useState<Scope>("ours");
   const [shown, setShown] = useState(PAGE);
   /**
@@ -333,6 +335,7 @@ export default function TeamNews({ data, language }: { data: DashboardData; lang
     {/* Whose players, which only narrows the list above and never replaces it — so it is set
         as a filter beside the count rather than as a third destination. */}
     <div className="news-filters" role="group" aria-label={t.newsAvailability}>
+      <Share capture=".news-list" fi={language==="fi"} title={t.newsAvailability} path="#/uutiset" />
       {([["ours", `${t.newsOurs} (${ours})`], ["all", t.newsAll]] as Array<[Scope, string]>)
         .map(([key, label]) => <button
           key={key}

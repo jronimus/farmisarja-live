@@ -965,6 +965,9 @@ footer a { color:#c4c6d8; }
   .total-cell::before {
     grid-row:1;
   }
+  .app-shell[data-mobile-details="on"] .league-table:not(.planning-league-table) .total-cell {
+    row-gap:4px;
+  }
   .points-cell > .gw-score,
   .total-cell > strong {
     grid-row:2;

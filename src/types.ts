@@ -271,6 +271,7 @@ export interface DashboardData {
   fixtureKickoffs?: Record<number, string>;
   recentPlayerMatches?: Record<number, { points: number; matches: number }>;
   clubStrength?: Record<string, number>;
+  completedFixtures?: DashboardData["planningFixtures"];
   planningFixtures?: Array<{ gameweek: number; home: string; away: string; homeDifficulty: number; awayDifficulty: number; kickoff: string }>;
   managers: ManagerRow[];
   /** FPL's own average score per gameweek, which is what form is measured against. */

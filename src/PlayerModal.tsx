@@ -1,3 +1,5 @@
+import {Share} from "./Share";
+import {PlayerForecast} from "./Outlook";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Scale, X } from "lucide-react";
@@ -44,9 +46,12 @@ export default function PlayerModal({ selection, data, language, autosubs, onCom
 }) {
   const fi = language === "fi";
   const [failedPortrait, setFailedPortrait] = useState<string | null>(null);
-  const [tab, setTab] = useState(selection.managerId === undefined ? "season" : "round");
+  const [tab, setTab] = useState(()=>{
+    const q=new URLSearchParams(globalThis.location?.search), value=q.get("tab");
+    return Number(q.get("player"))===selection.id&&(value==="round"||value==="matches")?value:selection.managerId === undefined ? "season" : "round";
+  });
   const [history, setHistory] = useState<PlayerHistory | null>(null);
-  const [matchView, setMatchView] = useState<"history" | "upcoming">("history");
+  const [matchView, setMatchView] = useState<"history" | "upcoming">(()=>new URLSearchParams(globalThis.location?.search).get("section")==="upcoming"?"upcoming":"history");
   const [historyError, setHistoryError] = useState(false);
   const [retry, setRetry] = useState(0);
   const dialog = useRef<HTMLDivElement>(null);
@@ -101,7 +106,7 @@ export default function PlayerModal({ selection, data, language, autosubs, onCom
   const content = <div className="player-modal player-details-modal" ref={dialog} role="dialog" aria-modal="true" aria-labelledby="player-modal-title" tabIndex={-1}>
       <header className={`player-modal-head ${showPortrait ? "has-portrait" : ""}`}><span className="player-modal-avatar"><img className={showPortrait ? "player-portrait" : ""} src={showPortrait ? portrait! : shirt} onError={showPortrait ? () => setFailedPortrait(portrait) : undefined} referrerPolicy="no-referrer" alt="" /></span>
         <div><small>{player.club} · {player.position} · £{player.cost.toFixed(1)}m</small><h2 id="player-modal-title">{player.name}</h2></div>
-        <div className="player-modal-actions"><button className="player-compare-open" aria-label={fi ? "Vertaa pelaajia" : "Compare players"} onClick={() => onCompare(player.id)} aria-haspopup="dialog"><Scale size={16} /><span>{fi ? "Vertaa" : "Compare"}</span></button><button onClick={onClose} aria-label={fi ? "Sulje pelaajatiedot" : "Close player details"}><X size={21} /></button></div>
+        <div className="player-modal-actions"><Share capture=".player-details-modal" fi={fi} title={player.name+" · "+player.club+" · £"+player.cost.toFixed(1)+"m"} path={"?player="+player.id+"&tab="+tab+"&section="+matchView+"#/tilastot"} /><button className="player-compare-open" aria-label={fi ? "Vertaa pelaajia" : "Compare players"} onClick={() => onCompare(player.id)} aria-haspopup="dialog"><Scale size={16} /><span>{fi ? "Vertaa" : "Compare"}</span></button><button onClick={onClose} aria-label={fi ? "Sulje pelaajatiedot" : "Close player details"}><X size={21} /></button></div>
       </header>
       <div className="player-modal-tabs" role="group" aria-label={fi ? "Pelaajatiedot" : "Player details"}>
         <button aria-pressed={tab === "round"} onClick={() => setTab("round")}>GW {data.gameweek} · {fi ? "Pisteet ja omistajat" : "Points & owners"}</button>
@@ -152,7 +157,7 @@ export default function PlayerModal({ selection, data, language, autosubs, onCom
           </section>
           {!owners.length && <p className="player-modal-note player-round-note">{fi ? "Ei Farmisarjan joukkueilla." : "No Farmisarja teams own this player."}</p>}
           {player.news && <p className="player-modal-note player-round-note">{player.news}</p>}
-        </> : tab === "season" ? <section><h3>{fi ? "Kauden tilastot" : "Season statistics"}</h3><p className="player-modal-note">{fi ? "FPL:n kausiluvut. Käynnissä olevan kierroksen tiedot voivat päivittyä viiveellä." : "FPL season totals. Current gameweek updates may appear with a delay."}</p>
+        </> : tab === "season" ? <section><PlayerForecast next={data.nextEvent} id={selection.id} fi={fi}/><h3>{fi ? "Kauden tilastot" : "Season statistics"}</h3><p className="player-modal-note">{fi ? "FPL:n kausiluvut. Käynnissä olevan kierroksen tiedot voivat päivittyä viiveellä." : "FPL season totals. Current gameweek updates may appear with a delay."}</p>
           {season ? <table className="player-data-table player-season-table"><thead><tr><th>{fi ? "Tilasto" : "Statistic"}</th><th>{fi ? "Kausi" : "Season"}</th></tr></thead><tbody>{seasonFields.filter(([key]) => key !== "saves" || player.position === "GK").map(([key, fin, en]) => <tr key={key}><th scope="row">{fi ? fin : en}</th><td>{season[key] ?? "—"}</td></tr>)}</tbody></table> : <p>{fi ? "Kauden tilastot eivät ole saatavilla." : "Season statistics unavailable."}</p>}
         </section> : <section className="player-matches-section"><div className="player-match-toolbar"><h3>{matchView==="upcoming"?fi?"Tulevat ottelut":"Upcoming fixtures":fi?"Ottelukohtaiset tilastot":"Match history"}</h3><div className="player-match-view" role="group" aria-label={fi?"Otteluiden ajankohta":"Fixture period"}><button aria-pressed={matchView==="history"} onClick={()=>setMatchView("history")}>{fi?"Pelatut":"Played"}</button><button aria-pressed={matchView==="upcoming"} onClick={()=>setMatchView("upcoming")}>{fi?"Tulevat":"Upcoming"}</button></div></div><p className="player-modal-note">{matchView==="upcoming"?fi?"Otteluohjelma ja FPL:n vaikeustasot: 1 on helpoin, 5 vaikein. Ajat voivat muuttua.":"Fixture schedule and FPL difficulty: 1 is easiest, 5 hardest. Kickoff times may change.":fi?"Vain vahvistetut kierrokset, ilman kapteenikerrointa. Jokainen ottelu omalla rivillään. Historia päivittyy vasta kierroksen vahvistuttua.":"Confirmed gameweeks only, before captain multipliers. One row per fixture. History refreshes only after a gameweek is confirmed."}</p>
           {historyError ? <p role="status">{fi ? "Otteluhistorian lataus epäonnistui." : "Could not load match history."} <button className="player-history-retry" onClick={() => setRetry((n) => n + 1)}>{fi ? "Yritä uudelleen" : "Retry"}</button></p> : !history ? <p role="status">{fi ? "Ladataan otteluita…" : "Loading matches…"}</p> : matchView === "upcoming" ? !upcoming.length ? <p>{fi?"Ei tulevia otteluita tällä kaudella.":"No upcoming fixtures this season."}</p> : <div className="player-history-scroll" tabIndex={0} aria-label={fi?"Tulevien otteluiden taulukko":"Upcoming fixtures table"}><table className="player-data-table player-future-table"><thead><tr><th>GW</th><th>{fi?"Vastustaja":"Opponent"}</th><th>{fi?"Kenttä":"Venue"}</th><th>{fi?"Alkamisaika":"Kickoff"}</th><th>{fi?"Vaikeustaso":"Difficulty"}</th></tr></thead><tbody>{upcoming.map(fixture=><tr key={fixture.id}><th scope="row">{fixture.gameweek??"—"}</th><td>{fixture.opponent}</td><td>{fixture.venue==="H"?fi?"Koti":"Home":fi?"Vieras":"Away"}</td><td>{fixture.kickoff?new Intl.DateTimeFormat(fi?"fi-FI":"en-GB",{weekday:"short",day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"}).format(new Date(fixture.kickoff)):fi?"Aika vahvistamatta":"To be confirmed"}</td><td><b className={`player-fixture-difficulty fdr-${fixture.difficulty}`}>{fixture.difficulty>0?`${fixture.difficulty}/5`:"—"}</b></td></tr>)}</tbody></table></div> : !history.history.length ? <p>{fi ? "Ei otteluita tällä kaudella." : "No matches this season."}</p> :

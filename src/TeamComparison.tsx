@@ -1,3 +1,5 @@
+import {Share} from "./Share";
+
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRightLeft, Users, X } from "lucide-react";
@@ -15,9 +17,14 @@ export default function TeamComparison({ data, language, onClose, onPlayer, auto
 }) {
   const fi = language === "fi";
   const last = Math.max(0, data.gameweek - (data.pointsFinalized ? 0 : 1));
-  const [tab, setTab] = useState<"squads" | "results" | "future">(initialTab);
-  const [squadIds, setSquadIds] = useState(() => data.managers.slice(0, 2).map((manager) => manager.id));
-  const [period, setPeriod] = useState(() => ({ left: data.managers[0]?.id ?? 0, right: data.managers[1]?.id ?? 0, start: Math.max(1, last - 4), end: last }));
+  const query=new URLSearchParams(globalThis.location?.search);
+  const shared=(query.get("team")??"").split(",").map(Number).filter(id=>data.managers.some(m=>m.id===id));
+  const mode=query.get("tab");
+  const [tab, setTab] = useState<"squads" | "results" | "future">(shared.length>=2&&(mode==="squads"||mode==="future"||mode==="results")?mode:initialTab);
+  const [squadIds, setSquadIds] = useState(() => shared.length>=2?shared:data.managers.slice(0, 2).map((manager) => manager.id));
+  const [start,end]=(query.get("period")??"").split(",").map(Number);
+  const validRange=shared.length>=2&&start>=1&&start<=end&&end<=last;
+  const [period, setPeriod] = useState(() => ({ left:shared[0]??data.managers[0]?.id ?? 0, right:shared[1]??data.managers[1]?.id ?? 0, start:validRange?start:Math.max(1, last - 4), end:validRange?end:last }));
   const [history, setHistory] = useState<HistoricalRound[] | null>(null);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -71,7 +78,7 @@ export default function TeamComparison({ data, language, onClose, onPlayer, auto
   ] as const : [];
   return createPortal(<div className="player-modal-overlay team-history-overlay" hidden={suspended} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="player-modal team-history-modal" ref={dialog} role="dialog" aria-modal="true" aria-labelledby="team-history-title" tabIndex={-1}>
-      <header className="player-modal-head"><Users size={28} /><div><small>Farmisarja · GW {data.gameweek}</small><h2 id="team-history-title">{fi ? "Joukkuevertailu" : "Team comparison"}</h2></div><button onClick={onClose} aria-label={fi ? "Sulje joukkuevertailu" : "Close team comparison"}><X /></button></header>
+      <header className="player-modal-head"><Users size={28} /><div><small>Farmisarja · GW {data.gameweek}</small><h2 id="team-history-title">{fi ? "Joukkuevertailu" : "Team comparison"}</h2></div>{left&&right&&<Share capture={tab==="squads"?".comparison-columns":tab==="results"?".team-history-body":".future-team-comparison"} fi={fi} title={tab==="results"?left.teamName+" / "+right.teamName+" · GW "+period.start+"–"+period.end:fi?"Joukkuevertailu":"Team comparison"} path={"?team="+(tab==="squads"?squadIds:[left.id,right.id]).join(",")+"&tab="+tab+"&period="+period.start+","+period.end+"#/"} />}<button onClick={onClose} aria-label={fi ? "Sulje joukkuevertailu" : "Close team comparison"}><X /></button></header>
       <div className="player-modal-tabs" role="tablist" aria-label={fi ? "Vertailun tyyppi" : "Comparison type"}>
         <button role="tab" aria-selected={tab === "squads"} aria-pressed={tab === "squads"} aria-controls="team-squads-panel" onClick={() => setTab("squads")}>{fi ? "Kokoonpanot" : "Squads"}</button>
         <button role="tab" aria-selected={tab === "results"} aria-pressed={tab === "results"} aria-controls="team-results-panel" onClick={() => setTab("results")}>{fi ? "Tulokset" : "Results"}</button>

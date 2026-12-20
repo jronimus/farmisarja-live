@@ -1,0 +1,169 @@
+.solio {
+  background: #101f29;
+  border: 1px solid #284149;
+  border-radius: 14px;
+  color: #d4e4eb;
+  font-size: 12px;
+  padding: 16px;
+  margin: 12px 0;
+  line-height: 1.55;
+}
+.solio-head,
+.solio-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.solio-head strong {
+  font-size: 15px;
+}
+.solio-tabs {
+  justify-content: flex-start;
+  margin: 8px 0;
+}
+.solio small {
+  font-size: 10px;
+  color: #a6bbc8;
+}
+.solio button,
+.solio summary {
+  color: inherit;
+  background: transparent;
+  border: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding: 7px 4px;
+}
+.solio button:disabled {
+  cursor: default;
+}
+.solio button:hover,
+.solio summary:hover,
+.solio-row strong,
+.solio > b {
+  color: #66e8bc;
+}
+.solio-tabs button {
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: #233843;
+}
+.solio-tabs button[aria-pressed="true"] {
+  color: #102a29;
+  background: #75e6bf;
+  font-weight: 700;
+}
+.solio-row,
+.solio > details {
+  border-top: 1px solid #ffffff15;
+  padding: 4px 0;
+}
+.solio-row {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr 3fr .65fr;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+.solio-row strong {
+  text-align: right;
+}
+.solio meter {
+  width: 24%;
+  margin-left: 10px;
+}
+@media (max-width: 800px) {
+  .planning-dashboard[data-mobile-view="table"] .outlook {
+    display: none;
+  }
+  .solio-row {
+    grid-template-columns: 1fr auto;
+    font-size: 10px;
+  }
+  .solio-row strong {
+    grid-area: 1/2;
+  }
+
+  .solio {
+    padding: 10px;
+  }
+  .solio-tabs button {
+    padding: 5px 7px;
+  }
+}
+.forecast-link{margin-left:auto;color:inherit;font-size:11px;font-weight:800;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.forecast-page{color:#f3f6fa;padding-bottom:32px}
+.forecast-page>header,.forecast-page>header strong{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.forecast-page>header{margin-bottom:12px}
+.forecast-page h1{margin:0;font-size:24px;letter-spacing:-1px}
+.forecast-page h1 span{color:#51dc96}
+.forecast-page>header strong{color:#bed3cf;font-size:12px}
+.forecast-page>h2{font-size:18px;margin:12px 0 12px}
+.forecast-grid,.forecast-heroes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));gap:16px}
+.forecast-grid>div{min-width:0}
+.forecast-grid.packed{grid-auto-rows:1px;row-gap:0;align-items:start}
+@media(min-width:801px) and (max-width:1040px){
+  .forecast-heroes{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .forecast-heroes button{padding:14px}
+  .forecast-heroes button>span:not(.match-player-face){font-size:12px}
+}
+.forecast-grid .planning-spotlight{padding:16px}
+.forecast-heroes button{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(120deg,#f3e8ce,#dcc17b);color:#4d3a18;text-align:left;border:none;border-radius:16px;padding:14px;display:grid;gap:3px;cursor:pointer}
+.forecast-heroes button:nth-child(2){background:linear-gradient(120deg,#def3e8,#8acdb3);color:#123d32}
+.forecast-heroes button:nth-child(3){background:linear-gradient(120deg,#eee7fa,#b19adc);color:#382556}
+.forecast-heroes button:before{content:"";position:absolute;right:-12%;top:10%;width:57%;aspect-ratio:1;border:24px solid #ffffff36;border-radius:50%;z-index:-2}
+.forecast-heroes small{font-size:10px;font-weight:700}
+.forecast-heroes b{font-size:20px;letter-spacing:-.7px;margin-top:3px;max-width:65%;overflow-wrap:anywhere}
+.forecast-heroes strong{font-size:17px;margin-top:5px;font-weight:900}
+.forecast-heroes .match-player-face{position:absolute;bottom:0;right:0;width:42%;height:94%;background:none;border-radius:0;z-index:-1;transition:transform .2s}
+.forecast-heroes .match-player-face.portrait img{object-fit:contain;object-position:center bottom;transform:none}
+.forecast-heroes button:hover .match-player-face{transform:scale(1.04)}
+.outlook,.player-modal-body .solio{background:#ebedf5;color:#1c2034;border:0;border-radius:16px;margin:12px 0;padding:14px}
+.outlook small{color:#57637a}
+.outlook .solio-tabs button{background:#dadeed;color:#35415b;font-weight:700}
+.outlook .solio-tabs button[aria-pressed=true]{background:#087753;color:white}
+.outlook .solio-row,.outlook>details{border-color:#cdd2de;align-items:center;font-size:12px}
+.outlook .solio-row button{display:flex;align-items:center;gap:8px;padding:2px 0}
+.outlook .match-player-face{height:32px;width:28px;background:#d7deeb;border-radius:8px;flex:none}
+.outlook button:hover,.outlook summary:hover,.outlook .solio-row strong,.player-modal-body .solio>b{color:#00734e}
+.outlook .solio-row strong{font-size:17px}
+@media(max-width:800px){
+.top-nav{gap:8px!important}.top-nav a{padding-inline:2px!important}
+.forecast-heroes{grid-template-columns:1fr;gap:9px}
+.forecast-heroes button{padding:10px 12px;grid-template-columns:1fr 30%;gap:0}
+.forecast-heroes button>*{grid-column:1}
+.forecast-heroes b,.forecast-heroes strong{margin-top:3px;max-width:none;font-size:16px}
+.forecast-heroes .match-player-face{grid-column:auto;width:33%}
+.outlook{padding:12px}.outlook .solio-row{font-size:12px}.outlook .solio-row button{gap:6px}
+}
+
+.forecast-heroes button{font-size:12px;line-height:1.2}
+.forecast-heroes .match-player-face{width:35%;right:3%}
+.outlook .solio-row{column-gap:10px;line-height:1.25}
+.outlook .solio-row button b{font-size:13px;font-weight:800}
+.outlook .solio-row button small{font-size:9px;font-weight:800}
+.outlook .solio-row strong{font-size:14px}
+.forecast-owners{display:flex;align-items:center;gap:8px;min-width:0}
+.forecast-owners>span:first-child{white-space:nowrap}
+.outlook .price-owners b{color:#34445c;background:#dce1ed}
+.outlook>details .price-owners{padding:0 4px 5px}
+@media(max-width:1050px){
+  .forecast-owners{align-items:flex-start;flex-direction:column;gap:3px}
+  .forecast-owners .price-owners:empty{display:none}
+}
+@media(max-width:800px){
+  .forecast-owners{display:contents}
+  .forecast-owners>span:first-child{text-align:right}
+  .forecast-owners .price-owners{grid-column:1/-1;margin:4px 0}
+  .outlook .solio-row{font-size:11px;padding:6px 0}
+  .outlook .solio-row button b{font-size:11px}
+  .outlook .price-owners b{padding:1px 5px;font-size:8px}
+  .outlook .match-player-face{height:27px;width:24px}
+}
+.forecast-filters{display:flex;gap:4px;margin-bottom:8px}
+.forecast-filters button{flex:1;padding:6px 2px;border-radius:7px;border:0;background:#ffffff59;color:inherit;font:inherit;font-size:10px;font-weight:800;cursor:pointer}
+.forecast-filters button[aria-pressed=true]{color:white;background:#193e37}
+.forecast-filters button:hover{box-shadow:inset 0 0 0 1px currentColor}
+.forecast-grid .planning-highlight-note{line-height:1.4;white-space:normal}

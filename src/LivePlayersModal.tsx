@@ -1,3 +1,4 @@
+import {Share} from "./Share";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Armchair, Radio, X } from "lucide-react";
@@ -15,8 +16,9 @@ export default function LivePlayersModal({ data, selected, language, autosubs, s
   data: DashboardData; selected: HighlightSelection[]; language: Language; autosubs: boolean; suspended: boolean; onClose: () => void; onPlayer: (id: number) => void;
 }) {
   const fi = language === "fi";
-  const [showAll, setShowAll] = useState(false);
-  const [grouping, setGrouping] = useState<"matches" | "teams">("matches");
+  const query = new URLSearchParams(globalThis.location?.search);
+  const [showAll, setShowAll] = useState(query.get("all") === "1");
+  const [grouping, setGrouping] = useState<"matches" | "teams">(query.get("group") === "teams" ? "teams" : "matches");
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef(onClose); close.current = onClose;
   useEffect(() => {
@@ -52,7 +54,7 @@ export default function LivePlayersModal({ data, selected, language, autosubs, s
   if (remaining.length) groups.push({ key: "other", title: fi ? "Muut livepelaajat" : "Other live players", minutes: 0, rows: remaining });
   return createPortal(<div className="player-modal-overlay live-players-overlay" hidden={suspended} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="player-modal live-players-modal" role="dialog" aria-modal="true" aria-labelledby="live-players-title" ref={dialog} tabIndex={-1}>
-      <header className="player-modal-head"><Radio size={28} /><div><small>{fi ? "Ottelut käynnissä" : "Matches in progress"}</small><h2 id="live-players-title">{fi ? "Livepelaajat" : "Live players"} <span>{rows.length}</span></h2></div><button type="button" onClick={onClose} aria-label={fi ? "Sulje livepelaajat" : "Close live players"}><X /></button></header>
+      <header className="player-modal-head"><Radio size={28} /><div><small>{fi ? "Ottelut käynnissä" : "Matches in progress"}</small><h2 id="live-players-title">{fi ? "Livepelaajat" : "Live players"} <span>{rows.length}</span></h2></div><Share capture=".live-players-modal" fi={fi} title={"LIVE · GW "+data.gameweek} path={"?section=live&group="+grouping+"&all="+Number(showAll)+"#/"} /><button type="button" onClick={onClose} aria-label={fi ? "Sulje livepelaajat" : "Close live players"}><X /></button></header>
       <div className="live-players-filter"><span>{fi ? "Pisteet sisältävät livebonukset" : "Points include live bonus"}</span><div className="live-group-toggle" role="group" aria-label={fi ? "Ryhmittely" : "Group by"}>
         <button type="button" aria-pressed={grouping === "matches"} onClick={() => setGrouping("matches")}>{fi ? "Otteluittain" : "By match"}</button>
         <button type="button" aria-pressed={grouping === "teams"} onClick={() => setGrouping("teams")}>{fi ? "Joukkueittain" : "By FPL team"}</button>

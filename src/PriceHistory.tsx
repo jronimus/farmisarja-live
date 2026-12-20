@@ -1,3 +1,4 @@
+import {Share} from "./Share";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Clock3 } from "lucide-react";
 import { translations } from "./i18n";
@@ -123,6 +124,7 @@ export default function PriceHistory({ language, owners, matches, direction }: {
   };
 
   return <div className="price-history">
+    <Share capture=".price-table" fi={language==="fi"} title={language==="fi"?"Hintahistoria":"Price history"} path="?prices=history#/hinnat" />
     <div className="price-table">
       <div className="history-head">
         <span className="head-player">{t.player}</span>

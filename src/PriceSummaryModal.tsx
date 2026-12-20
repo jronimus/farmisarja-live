@@ -1,3 +1,4 @@
+import {Share} from "./Share";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
@@ -32,7 +33,7 @@ export default function PriceSummaryModal({ market, owners, language, now, onClo
   const titles: Array<[NightGroup, string, string]> = [["risers", "Nousijat", "Risers"], ["fallers", "Laskijat", "Fallers"], ["maybeRisers", "Saattaa nousta", "May rise"], ["maybeFallers", "Saattaa laskea", "May fall"]];
   return createPortal(<div className="player-modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
     <div className="player-modal price-night-modal" ref={dialog} role="dialog" aria-modal="true" aria-labelledby="price-night-title" tabIndex={-1}>
-      <header className="player-modal-head"><div><small>{next ? new Intl.DateTimeFormat(fi ? "fi-FI" : "en-GB", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(next)) : "—"}</small><h2 id="price-night-title">{fi ? "Yön hintamuutokset" : "Tonight’s price changes"}</h2></div><button onClick={onClose} aria-label={fi ? "Sulje yhteenveto" : "Close summary"}><X size={21} /></button></header>
+      <header className="player-modal-head"><div><small>{next ? new Intl.DateTimeFormat(fi ? "fi-FI" : "en-GB", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(next)) : "—"}</small><h2 id="price-night-title">{fi ? "Yön hintamuutokset" : "Tonight’s price changes"}</h2></div><Share capture=".price-night-modal" fi={fi} title={fi?"Yön hintaennuste":"Price forecast"} path="?night=1#/hinnat" /><button onClick={onClose} aria-label={fi ? "Sulje yhteenveto" : "Close summary"}><X size={21} /></button></header>
       <div className="player-modal-body"><p className="player-modal-note">{fi ? "Kaikki pelaajat seuraavassa hinnanmuutoksessa. Ennuste perustuu samoihin lukuihin kuin taulukko. Saattaa nousta/laskea -ryhmissä ennuste on lähellä muutosrajaa tai muutos saattaa siirtyä seuraavaan yöhön. Ennuste ei takaa hinnanmuutosta." : "All players at the next price change, using the same forecast as the table. Possible changes are near the threshold or may slip to the following night. Predictions are not guaranteed."}</p>
         {!next ? <p>{fi ? "Seuraavaa hinnanmuutosaikaa ei ole saatavilla." : "No upcoming price-change time available."}</p> : <div className="price-night-groups">{(["rising", "falling"] as const).map((side) => {
           const nonempty = titles.filter(([key]) => (key.toLowerCase().includes("risers") ? "rising" : "falling") === side && groups[key].length > 0);

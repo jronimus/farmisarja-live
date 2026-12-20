@@ -1,3 +1,4 @@
+import {Share} from "./Share";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Armchair, BarChart3, Check, ChevronDown, ChevronRight, Clock3, Footprints, Goal, Hand, ShieldCheck, Square, Star, Target, Users, X } from "lucide-react";
@@ -20,7 +21,7 @@ export default function MatchCentre({ fixtures, played, data, language, autosubs
 }) {
   const t = translations(language);
   const [open, setOpen] = useState(false);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(() => Number(new URLSearchParams(globalThis.location?.search).get("fixture")) || null);
   const [position, setPosition] = useState<CSSProperties>({});
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -144,7 +145,7 @@ export function MatchDetails({ fixture, data, language, autosubs, onClose, onPla
   };
   return createPortal(<div className="player-modal-overlay match-details-overlay" hidden={suspended} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="player-modal match-details" ref={dialog} role="dialog" aria-modal="true" aria-labelledby="match-details-title" tabIndex={-1}>
-      <header className={`match-hero ${fixture.status}`}><div className="match-hero-top"><span>GW {data.gameweek} · {fi ? "Ottelutiedot" : "Match centre"}</span><button onClick={onClose} aria-label={fi ? "Sulje ottelutiedot" : "Close match details"}><X size={20} /></button></div>
+      <header className={`match-hero ${fixture.status}`}><div className="match-hero-top"><Share capture=".match-details" fi={fi} title={presentation.title} path={"?section=match&fixture="+fixture.id+"#/"} /><span>GW {data.gameweek} · {fi ? "Ottelutiedot" : "Match centre"}</span><button onClick={onClose} aria-label={fi ? "Sulje ottelutiedot" : "Close match details"}><X size={20} /></button></div>
         <h2 id="match-details-title" className="match-sr-only">{presentation.title}</h2>
         <div className="match-scoreboard"><div className="match-club"><img alt="" src={kit(fixture.home)} /><b>{fixture.homeName ?? fixture.home}</b><small>{fi ? "Koti" : "Home"}</small></div>
           <div className="match-score"><span className={`match-status ${fixture.status}`}>{fixture.status === "live" && <i />}{statusLabel}{fixture.status === "live" && fixture.minutes > 0 ? ` · ${fixture.minutes}′` : ""}</span><strong>{fixture.status === "upcoming" ? "VS" : `${fixture.homeScore ?? 0} : ${fixture.awayScore ?? 0}`}</strong><small><Clock3 size={11} />{kickoffText(fixture, language, true)}</small></div>

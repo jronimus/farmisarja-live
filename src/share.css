@@ -1,0 +1,219 @@
+button.fs-share.fs-share {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  vertical-align: middle;
+  background: transparent;
+  color: inherit;
+  opacity: 0.62;
+  cursor: pointer;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+}
+button.fs-share.fs-share:hover,
+button.fs-share.fs-share:focus-visible {
+  opacity: 1;
+  background: #8795a633;
+}
+.fs-share svg {
+  width: 15px;
+  height: 15px;
+}
+.fs-share-dialog {
+  width: min(410px, 94vw);
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: #eff2f9;
+  color: #152436;
+  font:
+    14px/1.35 Inter,
+    sans-serif;
+  box-shadow: 0 12px 70px #0005;
+}
+.fs-share-dialog::backdrop {
+  background: #031b22ac;
+}
+.fs-share-dialog > div {
+  padding: 16px;
+}
+.fs-share-dialog header,
+.fs-share-dialog footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.fs-share-dialog footer {
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.fs-share-dialog button {
+  background: #087753;
+  color: #fff;
+  cursor: pointer;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 8px;
+  padding: 10px;
+  font-weight: bold;
+}
+.fs-share-dialog header button {
+  color: inherit;
+  background: transparent;
+}
+.fs-share-dialog small {
+  display: block;
+  color: #546879;
+  font-size: 11px;
+}
+.fs-share-dialog input {
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #c9d4db;
+  border-radius: 6px;
+  box-sizing: border-box;
+  margin-bottom: 6px;
+  font-size: 16px;
+}
+.fs-sample {
+  max-height: max(180px, calc(90dvh - 260px));
+  overflow: auto;
+  border-radius: 10px;
+  margin: 10px 0;
+}
+.fs-sample img {
+  display: block;
+  width: 100%;
+}
+.fs-share-dialog footer {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  border: none;
+  position: static;
+}
+@media (max-width: 600px) {
+  button.fs-share.fs-share {
+    width: 30px;
+    height: 32px;
+  }
+  .fs-share-dialog footer {
+    gap: 4px;
+  }
+}
+.planning-league-table .preview-gw-score {
+  font-size: 10px;
+  font-weight: 800;
+  color: #087654;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+@media (max-width: 800px) {
+  .planning-league-table .preview-gw-score {
+    font-size: 9px;
+  }
+  .planning-league-table .total-cell:has(.preview-gw-score)::after {
+    display: none;
+  }
+}
+.toolbar-toggles .round-browser:has(.fs-share) {
+  width: 176px;
+}
+.round-browser button.fs-share.fs-share {
+  order: 3;
+  border-left: 1px solid #c8cbd8;
+  border-radius: 0;
+  color: #25344a;
+}
+.player-modal-head .fs-share + button {
+  margin-left: 0;
+}
+.fs-track {
+  background: #e9eef6;
+  border-radius: 12px;
+  padding: 12px 16px;
+  color: #213349;
+  font-size: 12px;
+  margin: 12px 0;
+}
+.fs-track summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 800;
+}
+.fs-track-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.fs-track select {
+  border: none;
+  background: #d3dce9;
+  color: inherit;
+  border-radius: 7px;
+  padding: 7px;
+  font: inherit;
+}
+.fs-track-list {
+  max-height: 380px;
+  overflow: auto;
+  margin-top: 12px;
+}
+.fs-track-list > * {
+  display: grid;
+  grid-template-columns: 1fr 15% 19% 15%;
+  text-align: right;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid #d2dbe3;
+  color: inherit;
+  font: inherit;
+  padding: 8px 4px;
+  background: none;
+}
+.fs-track-list > div {
+  position: sticky;
+  top: 0;
+  background: #d6dfec;
+}
+.fs-track-list > button:hover {
+  background: #d8e6e5;
+  cursor: pointer;
+}
+.fs-track-list > * > :first-child {
+  text-align: left;
+}
+.planning-spotlight-top button.fs-share.fs-share {
+  margin-left: auto;
+  height: 21px;
+  width: 21px;
+  min-width: 21px;
+}
+.price-filters button.fs-share.fs-share,
+.news-filters button.fs-share.fs-share {
+  color: #e2eee9;
+}
+.player-modal-head button.fs-share.fs-share {
+  margin-left: auto;
+}
+@media (max-width: 600px) {
+  .fs-track {
+    padding: 10px;
+    font-size: 11px;
+  }
+}
+.price-history > button.fs-share,
+.news-page button.fs-share {
+  color: #e2eee9;
+}
