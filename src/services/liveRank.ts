@@ -1,15 +1,13 @@
-/**
- * The live overall rank, read off a curve the Worker builds.
- *
- * FPL's own overall rank is a pure function of total points — every manager on 87 points
- * shares rank 21 754 — so a rank is only ever a count of who stands above a total. FPL
- * publishes that count for its own stored totals, and those lag: while a gameweek runs they
- * are last week's, and even once every fixture is confirmed they still exclude every
- * autosub in the game. The Worker samples the global league, scores those squads from the
- * same live payload the feed reads, and sends the resulting curve here.
- *
- * See `worker/liveRank.ts` for how it is built and what was measured before it was.
- */
+import type { DashboardData, ManagerRow, SquadPlayer } from "../types";
+import { provisionalAutosubSquad } from "./fplRules";
+
+export interface RankSample {
+  gameweek: number;
+  ranked: number;
+  complete: boolean;
+  // Weight, net points before play, vice id, then 15 (player id * 4 + multiplier) values.
+  rows: number[][];
+}
 
 export interface RankCurve {
   gameweek: number;
@@ -31,16 +29,63 @@ export interface RankCurve {
 
 const configuredApi = import.meta.env.VITE_FPL_API_URL?.replace(/\/$/, "");
 
-/** Beside the feed on the Worker root, for the same reason: `/api` only proxies FPL. */
-export const rankEndpoint = configuredApi ? `${configuredApi.replace(/\/api$/, "")}/rank` : null;
+const endpoint = configuredApi?.replace(/\/api$/, "");
+let lastRead: { gw: number; until: number; result: Promise<RankSample | null> } | undefined;
 
-export async function loadRankCurve(gameweek: number): Promise<RankCurve | null> {
-  if (!rankEndpoint) return null;
-  const response = await fetch(`${rankEndpoint}?gw=${gameweek}`);
-  // 404 is the ordinary answer before a sample has been built, not a failure.
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`Rank request failed: ${response.status}`);
-  return await response.json() as RankCurve;
+// Share the in-flight read across remounts. Never poll a completed sample.
+export function loadRankSample(gw: number): Promise<RankSample | null> {
+  if (!endpoint) return Promise.resolve(null);
+  if (lastRead?.gw === gw && Date.now() < lastRead.until) return lastRead.result;
+  const result = fetch(`${endpoint}/rank-sample?gw=${gw}`, { signal: AbortSignal.timeout(15000) })
+    .then(async response => {
+      if (!response.ok) return null;
+      const sample: RankSample = await response.json();
+      if (sample?.gameweek !== gw || !sample.ranked || !sample.rows?.length) return null;
+      if (sample.complete && lastRead?.gw === gw) lastRead.until = Infinity;
+      return sample;
+    }).catch(() => null);
+  lastRead = { gw, until: Date.now() + 300_000, result };
+  return result;
+}
+
+export function needsLiveRank(data: Pick<DashboardData, "fixtures" | "pointsFinalized" | "dataPending" | "rosterOnly">) {
+  return !data.pointsFinalized && !data.dataPending && !data.rosterOnly &&
+    !!data.fixtures?.some(fixture => fixture.status !== "upcoming");
+}
+
+export function scoreSample(sample: RankSample, players: SquadPlayer[], autosubs: boolean): RankCurve | null {
+  const byId = new Map(players.map(player => [player.id, player]));
+  const totals = new Map<number, number>();
+  let weight = 0;
+  for (const [share, base, vice, ...codes] of sample.rows) {
+    if (codes.length !== 15 || codes.some(code => !byId.has(Math.floor(code / 4)))) continue;
+    const squad = codes.map((code, index) => {
+      const player = byId.get(Math.floor(code / 4))!;
+      return { ...player, squadPosition: index + 1, starter: code % 4 > 0,
+        captain: code % 4 > 1, viceCaptain: player.id === vice };
+    });
+    const captain = codes.find(code => code % 4 > 1);
+    const multiplier = captain ? captain % 4 : 1;
+    const scoring = autosubs && squad.some(player => !player.starter)
+      ? provisionalAutosubSquad(squad, true) : squad;
+    const total = scoring.reduce((sum, player) => sum + (player.starter
+      ? (player.points + player.bonus) * (player.captain ? multiplier : 1) : 0), base);
+    totals.set(total, (totals.get(total) ?? 0) + share);
+    weight += share;
+  }
+  if (!weight || weight < sample.ranked * 0.9) return null;
+  let running = 0;
+  const above = [...totals.keys()].sort((a, b) => b - a).map((points): [number, number] => {
+    const row: [number, number] = [points, running];
+    running += totals.get(points)!;
+    return row;
+  });
+  return { gameweek: sample.gameweek, ranked: sample.ranked, weight, above,
+    coverage: weight / sample.ranked, scoredAt: new Date().toISOString(), settled: false };
+}
+
+export function liveOverallRank(manager: Pick<ManagerRow, "totalPoints" | "provisionalBonus" | "hit">, curve: RankCurve | null) {
+  return estimateRank(manager.totalPoints + manager.provisionalBonus - manager.hit, curve);
 }
 
 /**

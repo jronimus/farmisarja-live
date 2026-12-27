@@ -17,7 +17,7 @@ describe("completed round snapshots", () => {
       if(url.includes("bootstrap-static")) body={events,elements:[element],teams:[{id:1,short_name:"ARS",code:3},{id:2,short_name:"CHE",code:8}]};
       else if(url.includes("fixtures")) body=events.map(event=>({id:event.id,event:event.id,kickoff_time:event.deadline_time,team_h:1,team_a:2,team_h_score:1,team_a_score:0,minutes:90,started:true,finished:true,finished_provisional:true,team_h_difficulty:2,team_a_difficulty:4,stats:[]}));
       else if(url.includes("standings") || url.endsWith("/league")) body={league:{name:"Test"},standings:{results:[{entry:900001,rank:1,last_rank:1,entry_name:"Test team",player_name:"Manager",total:112}],has_next:false},new_entries:{results:[]}};
-      else if(url.includes("/event/2/live")) body={elements:[{id:11,stats:{total_points:8,minutes:90,bonus:0},explain:[]}]};
+      else if(url.includes("/event/2/live") || url.includes("/event/3/live")) body={elements:[{id:11,stats:{total_points:8,minutes:90,bonus:0},explain:[]}]};
       else if(url.includes("/picks")) body={active_chip:null,entry_history:history[1],picks:[{element:11,position:1,multiplier:2,is_captain:true,is_vice_captain:false}]};
       else if(url.includes("/history")) body={current:history,chips:[{name:"3xc",event:3}]};
       else if(url.includes("/transfers")) body=[{event:2,element_in:11,element_out:12,time:"2026-08-12",element_in_cost:69},{event:3,element_in:11,element_out:12,time:"2026-08-13",element_in_cost:70}];
@@ -43,6 +43,14 @@ describe("completed round snapshots", () => {
     const calls=fetcher.mock.calls.length;
     await loadLiveDashboard(2);
     expect(fetcher).toHaveBeenCalledTimes(calls);
+
+    // In the live round, history still carries the old total. Keep GW2's
+    // deduction in that base and subtract the new hit from GW3 exactly once.
+    events[2].finished = events[2].data_checked = false;
+    history[2] = { ...history[2], total_points: 22, event_transfers_cost: 4 };
+    const live = (await loadLiveDashboard())!.managers[0];
+    expect(live.gameweekPoints - live.hit).toBe(86);
+    expect(live.totalPoints - live.hit).toBe(108);
   });
   it("removes later demo rounds from the season total", () => {
     const base=createPlanningDemo();

@@ -33,7 +33,7 @@ import { highlightKey, highlightMatches, livePlayerSelections, toggleHighlight, 
 import { pointsForPeriod } from "./services/periodScores";
 import Sources from "./Sources";
 import Ticker from "./Ticker";
-import { estimateRank, loadRankCurve, type RankCurve } from "./services/liveRank";
+import { liveOverallRank, loadRankSample, needsLiveRank, scoreSample, type RankSample } from "./services/liveRank";
 import type { DashboardData, Language, ManagerRow, SquadPlayer } from "./types";
 
 type SortKey = "position" | "gameweekPoints" | "totalPoints" | "overallRank" | "captainPoints" | "upcoming" | "form" | "teamValue" | "seasonTransfers" | "benchPointsBeforeGw" | "freeTransfersAfter";
@@ -792,30 +792,25 @@ export default function App() {
    * rank beside them belonged to. The Worker's curve is a count of who stands above a
    * total, so the same total the row shows can simply be looked up on it.
    */
-  const [rankCurve, setRankCurve] = useState<RankCurve | null>(null);
-  /*
-   * Whether anybody still needs an estimate, which is a question with an exact answer: FPL's
-   * rank belongs to a total, and when that total is the one the row prints, its rank is the
-   * real thing and there is nothing left to estimate. That happens by itself once FPL
-   * reprocesses the gameweek — so the estimate fills a gap and then stands down, and the
-   * page stops asking the Worker for a curve nobody is going to read.
-   */
-  const rankNeedsEstimate = useMemo(
-    () => liveManagers.some((manager) => manager.rankedPoints !== manager.totalPoints + manager.provisionalBonus - manager.hit),
-    [liveManagers],
-  );
+  const [rankSample, setRankSample] = useState<RankSample | null>(null);
+  const rankActive = liveReady && !demoMode && !showPreviousRound && view === "table" && needsLiveRank(data);
   useEffect(() => {
-    if (!liveReady || demoMode || !rankNeedsEstimate) { setRankCurve(null); return; }
+    if (!rankActive || !pageVisible) return;
     let cancelled = false;
-    const read = () => loadRankCurve(data.gameweek)
-      .then((curve) => { if (!cancelled) setRankCurve(curve); })
-      .catch(() => { /* the rank is an extra; the table is not waiting on it */ });
-    read();
-    // The Worker rewrites the curve every two and a half minutes at most, so this reads it
-    // on the same rhythm as the feed rather than more often than it can change.
-    const timer = window.setInterval(read, 90_000);
-    return () => { cancelled = true; window.clearInterval(timer); };
-  }, [liveReady, demoMode, rankNeedsEstimate, data.gameweek]);
+    let timer: number | undefined;
+    const read = async () => {
+      const sample = await loadRankSample(data.gameweek);
+      if (cancelled) return;
+      if (sample) setRankSample(sample);
+      if (!sample?.complete) timer = window.setTimeout(read, sample ? 900_000 : 300_000);
+    };
+    void read();
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [rankActive, pageVisible, data.gameweek]);
+  const rankCurve = useMemo(() =>
+    rankActive && rankSample?.gameweek === data.gameweek && data.players
+      ? scoreSample(rankSample, data.players, autosubs) : null,
+    [rankActive, rankSample, data.gameweek, data.players, autosubs]);
 
   const liveSelections = useMemo(() => livePlayerSelections(data.managers), [data.managers]);
   const shownSelections = liveSelection ? liveSelections : selections;
@@ -848,11 +843,15 @@ export default function App() {
       if (bv == null) return -1;
       return (av - bv) * (sort === "position" ? direction === "asc" ? -1 : 1 : direction === "asc" ? 1 : -1);
     }
+    if (sort === "overallRank" && rankCurve) {
+      return ((liveOverallRank(a, rankCurve) ?? a.overallRank) - (liveOverallRank(b, rankCurve) ?? b.overallRank))
+        * (direction === "asc" ? 1 : -1);
+    }
     // A gameweek in progress has no settled form behind it yet, so the series can be empty.
     const aValue = sort === "form" ? a.form.reduce((sum, value) => sum + value, 0) / Math.max(1, a.form.length) : a[sort];
     const bValue = sort === "form" ? b.form.reduce((sum, value) => sum + value, 0) / Math.max(1, b.form.length) : b[sort];
     return ((aValue ?? -Infinity) - (bValue ?? -Infinity)) * (direction === "asc" ? 1 : -1);
-  }), [liveManagers, direction, sort, period, periodScores]);
+  }), [liveManagers, direction, sort, period, periodScores, rankCurve]);
   const motionFrame = {
     revision: data.updatedAt,
     scope: [data.gameweek, view, sort, direction, period, autosubs, mobileDetails, language, expanded].join(":"),
@@ -1029,11 +1028,7 @@ export default function App() {
             const open = !sharing && expanded === manager.id;
             const displayedGwPoints = manager.gameweekPoints + manager.provisionalBonus - manager.hit;
             const captain = captainDisplay(manager, autosubs);
-            // The estimate is looked up on the very total the row prints, so the two can
-            // never disagree about what this manager has scored — and it is only reached at
-            // all while FPL's own rank belongs to a different total than the row shows.
-            const rowTotal = manager.totalPoints + manager.provisionalBonus - manager.hit;
-            const estimated = manager.rankedPoints === rowTotal ? null : estimateRank(rowTotal, rankCurve);
+            const estimated = liveOverallRank(manager, rankCurve);
             const shownRank = estimated ?? manager.overallRank;
             const rankTitle = estimated ? t.rankEstimate : t.rankStored;
             // Without a previous rank there is no movement to draw, which is every row

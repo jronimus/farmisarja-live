@@ -294,8 +294,11 @@ async function managerRow(
   // gameweek total is composed from the live element scores and the stored value is used only
   // once it catches up, which is when it also carries autosubs and confirmed bonus.
   const livePicksPoints = picks.picks.reduce((sum, pick) => sum + (liveById.get(pick.element)?.stats.total_points ?? 0) * pick.multiplier, 0);
-  const gameweekPoints = historical ? currentHistory.points : Math.max(currentHistory.points + hit, livePicksPoints);
-  const pointsBeforeGameweek = earlierHistory.reduce((sum, row) => sum + row.points, 0);
+  // Weekly points are gross. The last official season total already deducts
+  // all earlier hits. The table subtracts this week's hit once, at display.
+  const official = historical || event.data_checked || event.finished;
+  const gameweekPoints = official ? currentHistory.points : Math.max(currentHistory.points, livePicksPoints);
+  const pointsBeforeGameweek = previousHistory?.total_points ?? 0;
   let wildcardPreviousTeamPoints: number | undefined;
   if ((activeChip === "WC" || activeChip === "FH") && event.id > 1) {
     try {
@@ -320,7 +323,7 @@ async function managerRow(
     })),
     gameweekPoints,
     provisionalBonus: 0,
-    totalPoints: historical ? currentHistory.total_points + hit : Math.max(currentHistory.total_points + hit, pointsBeforeGameweek + gameweekPoints),
+    totalPoints: official ? currentHistory.total_points + hit : pointsBeforeGameweek + gameweekPoints,
     overallRank: historical ? currentHistory.overall_rank : entry.summary_overall_rank || currentHistory.overall_rank || 0,
     // Net of hits, like the figure the table prints, so the two can simply be compared.
     rankedPoints: currentHistory.total_points,

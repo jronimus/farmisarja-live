@@ -109,8 +109,7 @@ export interface ManagerRow {
   totalPoints: number;
   overallRank: number;
   /**
-   * The season total FPL's own rank was computed on. When it equals the total this row
-   * shows, `overallRank` is exact and no estimate is needed.
+   * The stored season total. Other squads can move past this row even when it stays unchanged.
    */
   rankedPoints: number;
   previousOverallRank: number;
