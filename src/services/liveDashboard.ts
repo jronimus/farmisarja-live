@@ -71,7 +71,7 @@ interface LeagueResponse {
 interface EntryData { player_first_name: string; player_last_name: string; summary_overall_rank: number; }
 interface Pick { element: number; position: number; multiplier: number; is_captain: boolean; is_vice_captain: boolean; }
 interface EventHistory { event: number; points: number; total_points: number; overall_rank: number; value: number; event_transfers: number; event_transfers_cost: number; points_on_bench: number; }
-interface PicksResponse { active_chip: string | null; entry_history: EventHistory; picks: Pick[]; }
+interface PicksResponse { automatic_subs?: Array<{ element_in: number; element_out: number }>; active_chip: string | null; entry_history: EventHistory; picks: Pick[]; }
 interface HistoryResponse { current: EventHistory[]; chips: Array<{ name: string; event: number }>; }
 interface Transfer {
   element_in: number; element_out: number; event: number; time: string;
@@ -296,6 +296,7 @@ async function managerRow(
     id,
     position: standing.rank,
     previousPosition: standing.last_rank,
+    automaticSubs: picks.automatic_subs?.map(sub => ({ incoming: sub.element_in, outgoing: sub.element_out })),
     teamName: standing.entry_name,
     managerName: standing.player_name || `${entry.player_first_name} ${entry.player_last_name}`.trim(),
     gameweekHistory: history.current.filter((row) => row.event <= event.id).map((row) => ({

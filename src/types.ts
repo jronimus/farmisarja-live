@@ -97,7 +97,10 @@ export interface GameweekFixture {
   stats?: FixtureStatCategory[];
 }
 
+export interface SquadSwap { incoming: number; outgoing: number }
+
 export interface ManagerRow {
+  automaticSubs?: SquadSwap[];
   gameweekHistory?: Array<{ gameweek: number; month: string; points: number; hit: number }>;
   id: number;
   position: number;

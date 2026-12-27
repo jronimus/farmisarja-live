@@ -8,7 +8,7 @@ import { isPlanningPeriod } from "./services/planning";
 import { demoData } from "./demoData";
 import { planningPlayer } from "./services/planningSquad";
 import { loadLiveDashboard } from "./services/liveDashboard";
-import { gameweekHandsOverAt, provisionalAutosubSquad } from "./services/fplRules";
+import { gameweekHandsOverAt, displaySquad, type SwapMarker } from "./services/fplRules";
 import { provisionalGameweekPoints, weightedProgress, scoredManagers, benchPoints as currentBenchPoints, captainInfo as captainDisplay } from "./services/liveScoring";
 import { translations } from "./i18n";
 import { buildClubOwnership, buildOwnership, ownershipOf, type ClubOwnership, type Highlight, type PlayerOwnership } from "./services/ownership";
@@ -520,13 +520,21 @@ function nameStep(name: string) {
   return "";
 }
 
-function PlayerCard({ onOpen, player, language, tripleCaptain, scoreMultiplier, groupLabel, mobileGroupLabel, groupKind, highlighted, highlightColor, seasonPoints }: { seasonPoints?: number | null; onOpen: () => void; player: SquadPlayer; language: Language; tripleCaptain: boolean; scoreMultiplier: number; groupLabel?: string; mobileGroupLabel?: string; groupKind?: "position" | "bench"; highlighted?: boolean; highlightColor?: string }) {
+function PlayerCard({ onOpen, swap, player, language, tripleCaptain, scoreMultiplier, groupLabel, mobileGroupLabel, groupKind, highlighted, highlightColor, seasonPoints }: { swap?: SwapMarker; seasonPoints?: number | null; onOpen: () => void; player: SquadPlayer; language: Language; tripleCaptain: boolean; scoreMultiplier: number; groupLabel?: string; mobileGroupLabel?: string; groupKind?: "position" | "bench"; highlighted?: boolean; highlightColor?: string }) {
   const t = translations(language);
+  const entering = swap?.direction === "in";
+  const swapLabel = swap && (language === "fi"
+    ? `${swap.confirmed ? "Automaattivaihto" : "Alustava automaattivaihto"} · ${entering ? player.name : swap.partner} sisään, ${entering ? swap.partner : player.name} ulos`
+    : `${swap.confirmed ? "Autosub" : "Provisional autosub"} · ${entering ? player.name : swap.partner} in, ${entering ? swap.partner : player.name} out`);
   const waiting = player.state === "upcoming";
   const kickoff = waiting && player.kickoff ? kickoffLabel(player.kickoff, language) : "";
-  return <div role="button" tabIndex={0} aria-haspopup="dialog" aria-label={`${player.name}: ${language === "fi" ? "pelaajatiedot" : "player details"}`} onClick={onOpen} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onOpen(); } }} style={highlightColor ? highlightStyle(highlightColor) : undefined} className={`player player-${player.state} position-${player.position.toLowerCase()} ${player.starter ? "player-starter" : "player-bench"} ${highlighted ? "player-picked" : ""} ${groupLabel ? `group-start group-${groupKind}` : ""}`}>
+  return <div role="button" tabIndex={0} aria-haspopup="dialog" title={swapLabel} aria-label={`${player.name}: ${language === "fi" ? "pelaajatiedot" : "player details"}${swapLabel ? ". " + swapLabel : ""}`} onClick={onOpen} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onOpen(); } }} style={highlightColor ? highlightStyle(highlightColor) : undefined} className={`player player-${player.state} position-${player.position.toLowerCase()} ${player.starter ? "player-starter" : "player-bench"} ${highlighted ? "player-picked" : ""} ${groupLabel ? `group-start group-${groupKind}` : ""}`}>
     {groupLabel && <span className="player-group-label"><b className="desktop-squad-label">{groupLabel}</b><b className="mobile-squad-label">{mobileGroupLabel ?? groupLabel}</b></span>}
-    <div className="player-visual">{player.captain && <span className={`armband captain ${tripleCaptain ? "triple" : ""}`}>C</span>}{player.viceCaptain && <span className={`armband ${tripleCaptain ? "triple" : ""}`}>V</span>}<Shirt player={player} /><PlayerFlagMark player={player} language={language} /></div>
+    <div className="player-visual">{player.captain && <span className={`armband captain ${tripleCaptain ? "triple" : ""}`}>C</span>}{player.viceCaptain && <span className={`armband ${tripleCaptain ? "triple" : ""}`}>V</span>}<Shirt player={player} /><PlayerFlagMark player={player} language={language} />
+      {swap && <span className={`squad-swap swap-${swap.direction}`} aria-hidden="true">
+        {entering ? <ArrowUp /> : <ArrowDown />}{swap.number}
+      </span>}
+    </div>
     {/* The step is chosen from the longest unbreakable token, not the whole name: a space
         or a hyphen can wrap on its own, a surname cannot. Measured against the 43px a card
         gets at eight to a row. */}
@@ -552,7 +560,9 @@ function PlayerCard({ onOpen, player, language, tripleCaptain, scoreMultiplier, 
 
 function Squad({ manager, language, autosubs, selections, onPlayer, planning }: { planning?: DashboardData; onPlayer: (id: number) => void; manager: ManagerRow; language: Language; autosubs: boolean; selections: HighlightSelection[] }) {
   const t = translations(language);
-  const originalOrder = planning ? manager.squad : provisionalAutosubSquad(manager.squad, autosubs);
+  const { players: originalOrder, markers } = planning || manager.chip === "BB"
+    ? { players: manager.squad, markers: undefined }
+    : displaySquad(manager.squad, autosubs, manager.automaticSubs);
   // A substitute keeps his bench squadPosition, so sorting by that alone dropped him after
   // the forwards and opened a second midfield heading behind them. Group first, order
   // within the group second.
@@ -572,7 +582,7 @@ function Squad({ manager, language, autosubs, selections, onPlayer, planning }: 
     : { GK: "GK", DEF: "DEF", MID: "MID", FWD: "FWD" };
   const renderPlayer = (player: SquadPlayer, groupLabel?: string, mobileGroupLabel?: string, groupKind?: "position" | "bench") => {
     const preview = planning ? planningPlayer(player, planning) : undefined;
-    return <PlayerCard seasonPoints={preview?.seasonPoints} onOpen={() => onPlayer(player.id)} key={player.id} player={preview?.player ?? player} language={language} tripleCaptain={manager.chip === "TC"} scoreMultiplier={scoreMultiplier(player)} groupLabel={groupLabel} mobileGroupLabel={mobileGroupLabel} groupKind={groupKind} highlighted={selections.some((item) => highlightMatches(item.highlight, player))} highlightColor={selections.find((item) => highlightMatches(item.highlight, player))?.color} />;
+    return <PlayerCard swap={markers?.get(player.id)} seasonPoints={preview?.seasonPoints} onOpen={() => onPlayer(player.id)} key={player.id} player={preview?.player ?? player} language={language} tripleCaptain={manager.chip === "TC"} scoreMultiplier={scoreMultiplier(player)} groupLabel={groupLabel} mobileGroupLabel={mobileGroupLabel} groupKind={groupKind} highlighted={selections.some((item) => highlightMatches(item.highlight, player))} highlightColor={selections.find((item) => highlightMatches(item.highlight, player))?.color} />;
   };
   return <div className={`squad-panel ${planning ? "squad-planning" : ""}`}>
     <div className="squad-heading" aria-hidden={planning ? undefined : true}>{planning && <span>{language === "fi" ? "Kauden pisteet · Seuraava ottelu" : "Season points · Next fixture"}</span>}</div>

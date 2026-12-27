@@ -4339,3 +4339,30 @@ footer .footer-separator { color:inherit; opacity:.72; }
   background-size:16px 16px,16px 16px;
   background-repeat:no-repeat;
 }
+
+/* The upper corners are reserved for the armband and availability flag. */
+.squad-swap {
+  position:absolute;
+  bottom:2px;
+  left:3px;
+  z-index:2;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:19px;
+  height:19px;
+  padding:0 2px;
+  background:#06754c;
+  color:#fff;
+  border:1.5px solid #fff;
+  border-radius:999px;
+  box-shadow:0 2px 4px #10243138;
+  font:800 10px/1 "Inter",sans-serif;
+  pointer-events:none;
+}
+.squad-swap.swap-out { background:#b72c48; }
+.squad-swap svg { width:13px; height:13px; stroke-width:3.25; }
+@media(max-width:800px) {
+  .squad-swap { left:1px; bottom:0; height:15px; min-width:15px; font-size:8px; padding:0 1px; border-width:1px; }
+  .squad-swap svg { width:11px; height:11px; }
+}

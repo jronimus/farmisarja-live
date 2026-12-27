@@ -1,4 +1,4 @@
-import type { SquadPlayer } from "../types";
+import type { SquadPlayer, SquadSwap } from "../types";
 
 export interface HistoryEvent {
   event: number;
@@ -44,7 +44,7 @@ function unavailable(player: ScoringPlayer): boolean {
   return player.minutes === 0 && fixtures.length > 0 && fixtures.every((fixture) => fixture.state !== "upcoming");
 }
 
-export function provisionalAutosubSquad<T extends ScoringPlayer>(squad: T[], enabled: boolean): T[] {
+export function provisionalAutosubSquad<T extends ScoringPlayer>(squad: T[], enabled: boolean, onSwap?: (swap: SquadSwap) => void): T[] {
   const ordered = [...squad].sort((a, b) => a.squadPosition - b.squadPosition).map((player) => ({ ...player }));
   if (!enabled) return ordered;
 
@@ -59,6 +59,7 @@ export function provisionalAutosubSquad<T extends ScoringPlayer>(squad: T[], ena
   if (missingGoalkeeper && benchGoalkeeper) {
     removed.add(missingGoalkeeper.id);
     promoted.add(benchGoalkeeper.id);
+    onSwap?.({ incoming: benchGoalkeeper.id, outgoing: missingGoalkeeper.id });
   }
 
   const missingOutfield = missing.filter((player) => player.position !== "GK");
@@ -75,6 +76,7 @@ export function provisionalAutosubSquad<T extends ScoringPlayer>(squad: T[], ena
     if (!replacement) continue;
     removed.add(replacement.id);
     promoted.add(candidate.id);
+    onSwap?.({ incoming: candidate.id, outgoing: replacement.id });
     const index = currentOutfield.findIndex((player) => player.id === replacement.id);
     if (index >= 0) currentOutfield.splice(index, 1, candidate);
   }
@@ -89,6 +91,31 @@ export function provisionalAutosubSquad<T extends ScoringPlayer>(squad: T[], ena
     captain: promoteVice ? player.id === viceCaptain.id : player.captain,
     viceCaptain: promoteVice ? player.id === originalCaptain.id : player.viceCaptain,
   }));
+}
+
+export interface SwapMarker {
+  direction: "in" | "out";
+  partner: string;
+  number?: number;
+  confirmed: boolean;
+}
+
+// FPL reorders the picks once it confirms substitutions. Use its recorded
+// pairs then, and capture the actual formation-legal replacements before that.
+export function displaySquad(squad: SquadPlayer[], enabled: boolean, confirmed: SquadSwap[] = []) {
+  const swaps: SquadSwap[] = [];
+  const players = provisionalAutosubSquad(squad, enabled && !confirmed.length, swap => swaps.push(swap));
+  const markers = new Map<number, SwapMarker>();
+  const pairs = confirmed.length ? confirmed : swaps;
+  pairs.forEach(({ incoming, outgoing }, index) => {
+    const on = players.find(p => p.id === incoming);
+    const off = players.find(p => p.id === outgoing);
+    if (!on || !off) return;
+    const pair = { number: pairs.length > 1 ? index + 1 : undefined, confirmed: !!confirmed.length };
+    markers.set(on.id, { ...pair, direction: "in", partner: off.name });
+    markers.set(off.id, { ...pair, direction: "out", partner: on.name });
+  });
+  return { players, markers };
 }
 
 /**

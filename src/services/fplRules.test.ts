@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HANDOVER_HOURS, gameweekConfirmedAt, gameweekHandsOverAt, nextGameweekFreeTransfers, provisionalAutosubSquad, sellingPrice, sellingPriceMoves, usedChipsForHalf } from "./fplRules";
+import { displaySquad, HANDOVER_HOURS, gameweekConfirmedAt, gameweekHandsOverAt, nextGameweekFreeTransfers, provisionalAutosubSquad, sellingPrice, sellingPriceMoves, usedChipsForHalf } from "./fplRules";
 import type { SquadPlayer } from "../types";
 
 const player = (id: number, position: SquadPlayer["position"], squadPosition: number, starter: boolean, state: SquadPlayer["state"] = "upcoming", minutes = 0): SquadPlayer => ({
@@ -28,10 +28,28 @@ describe("FPL rules", () => {
       player(12, "GK", 12, false), player(13, "MID", 13, false), player(14, "DEF", 14, false), player(15, "FWD", 15, false),
     ];
     expect(provisionalAutosubSquad(squad, true).find((item) => item.id === 13)?.starter).toBe(true);
+    const projected = displaySquad(squad, true);
+    expect(projected.markers.get(13)).toMatchObject({ direction: "in", partner: "2", confirmed: false });
+    expect(projected.markers.get(2)).toMatchObject({ direction: "out", partner: "13" });
+    expect(displaySquad(squad, false).markers.size).toBe(0);
     squad[1].minutes = 1;
+    expect(displaySquad(squad, true).markers.size).toBe(0);
     const restored = provisionalAutosubSquad(squad, true);
     expect(restored.find((item) => item.id === 2)?.starter).toBe(true);
     expect(restored.find((item) => item.id === 13)?.starter).toBe(false);
+  });
+
+  it("keeps FPL's recorded pairs after the picks have already been reordered", () => {
+    const squad = [player(12, "GK", 1, true), player(13, "DEF", 2, true),
+      player(1, "GK", 12, false), player(2, "MID", 13, false)];
+    const { markers, players } = displaySquad(squad, true, [
+      { incoming: 12, outgoing: 1 }, { incoming: 13, outgoing: 2 },
+    ]);
+    expect(markers.get(12)).toMatchObject({ direction: "in", number: 1, confirmed: true, partner: "1" });
+    expect(markers.get(1)?.number).toBe(1);
+    expect(markers.get(2)).toMatchObject({ direction: "out", number: 2, partner: "13" });
+    expect(markers.get(13)?.number).toBe(2);
+    expect(players).toEqual(squad);
   });
 
   it("allows a legal 5-2-3 formation", () => {
