@@ -33,7 +33,7 @@ import { highlightKey, highlightMatches, livePlayerSelections, toggleHighlight, 
 import { pointsForPeriod } from "./services/periodScores";
 import Sources from "./Sources";
 import Ticker from "./Ticker";
-import { liveOverallRank, loadRankSample, needsLiveRank, scoreSample, type RankSample } from "./services/liveRank";
+import { liveOverallRank, needsLiveRank, type RankCurve } from "./services/liveRank";
 import type { DashboardData, Language, ManagerRow, SquadPlayer } from "./types";
 
 type SortKey = "position" | "gameweekPoints" | "totalPoints" | "overallRank" | "captainPoints" | "upcoming" | "form" | "teamValue" | "seasonTransfers" | "benchPointsBeforeGw" | "freeTransfersAfter";
@@ -785,32 +785,30 @@ export default function App() {
     [data.managers, data.rosterOnly, data.dataPending, autosubs, showPreviousRound]);
 
   const ownership = useMemo(() => buildOwnership(liveManagers, autosubs, !startersOnly), [liveManagers, autosubs, startersOnly]);
-  /*
-   * The live overall rank. FPL's own figure is stored, not live: it does not move while
-   * matches run, and even once every fixture is confirmed it still excludes every autosub
-   * in the game — measured on 25 Aug, four of these seven rows showed more points than the
-   * rank beside them belonged to. The Worker's curve is a count of who stands above a
-   * total, so the same total the row shows can simply be looked up on it.
-   */
-  const [rankSample, setRankSample] = useState<RankSample | null>(null);
+  const [field, setField] = useState<{ curve: RankCurve; autosubs: boolean } | null>(null);
+  const scorer = useRef<Worker | null>(null);
+  const rankRevision = useRef(0);
   const rankActive = liveReady && !demoMode && !showPreviousRound && view === "table" && needsLiveRank(data);
+  useEffect(() => () => {
+    scorer.current?.terminate();
+    scorer.current = null;
+  }, []);
   useEffect(() => {
-    if (!rankActive || !pageVisible) return;
-    let cancelled = false;
+    if (!rankActive || !pageVisible || !data.players) return;
+    const worker = scorer.current ??= new Worker(new URL("./services/rankScoring.worker.ts", import.meta.url), { type: "module" });
+    const revision = ++rankRevision.current;
     let timer: number | undefined;
-    const read = async () => {
-      const sample = await loadRankSample(data.gameweek);
-      if (cancelled) return;
-      if (sample) setRankSample(sample);
-      if (!sample?.complete) timer = window.setTimeout(read, sample ? 900_000 : 300_000);
+    const read = () => worker.postMessage({ revision, gameweek: data.gameweek, players: data.players, autosubs });
+    worker.onmessage = ({ data: result }) => {
+      if (result.revision !== revision) return;
+      if (result.curve) setField({ curve: result.curve, autosubs });
+      if (!result.complete) timer = window.setTimeout(read, result.curve ? 900_000 : 300_000);
     };
-    void read();
-    return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [rankActive, pageVisible, data.gameweek]);
-  const rankCurve = useMemo(() =>
-    rankActive && rankSample?.gameweek === data.gameweek && data.players
-      ? scoreSample(rankSample, data.players, autosubs) : null,
-    [rankActive, rankSample, data.gameweek, data.players, autosubs]);
+    read();
+    return () => { worker.onmessage = null; window.clearTimeout(timer); };
+  }, [rankActive, pageVisible, data.gameweek, data.players, autosubs]);
+  const rankCurve = rankActive && field?.curve.gameweek === data.gameweek && field.autosubs === autosubs
+    ? field.curve : null;
 
   const liveSelections = useMemo(() => livePlayerSelections(data.managers), [data.managers]);
   const shownSelections = liveSelection ? liveSelections : selections;
