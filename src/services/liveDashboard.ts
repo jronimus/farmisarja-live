@@ -1,4 +1,5 @@
-import type { DashboardData, FixtureStatCategory, FixtureStatEntry, FixtureStatKey, FixtureStatus, GameweekFixture, ManagerRow, PlayerState, SquadPlayer } from "../types";
+import { chipName, positionName, playerMatchState, liveTotals } from "./liveScoring";
+import type { DashboardData, FixtureStatCategory, FixtureStatEntry, FixtureStatKey, FixtureStatus, GameweekFixture, ManagerRow, SquadPlayer } from "../types";
 import { buildPriceMarket } from "./priceChanges";
 import type { PlayerNews, PlayerStat } from "../types";
 import { nextGameweekFreeTransfers, usedChipsForHalf } from "./fplRules";
@@ -76,16 +77,6 @@ interface Transfer {
   element_in: number; element_out: number; event: number; time: string;
   /** What was paid and what was received, in tenths. Only the buy side is kept here. */
   element_in_cost?: number; element_out_cost?: number;
-}
-
-const chipName = (name: string | null | undefined) => ({ wildcard: "WC", freehit: "FH", bboost: "BB", "3xc": "TC" }[name ?? ""]);
-const positionName = (type: number): SquadPlayer["position"] => (["GK", "DEF", "MID", "FWD"] as const)[type - 1] ?? "MID";
-
-function fixtureState(fixture: Fixture): PlayerState {
-  // finished_provisional marks full time; finished follows later when FPL confirms the data.
-  if (fixture.finished || fixture.finished_provisional) return "finished";
-  if (fixture.started) return "live";
-  return "upcoming";
 }
 
 // FPL publishes bonus while a match is still running, so only its own flags say whether a result
@@ -169,8 +160,6 @@ function playerDetails(element: Element, teams: Map<number, Team>, eventFixtures
   const firstFixture = playerFixtures[0];
   const isHome = firstFixture?.team_h === element.team;
   const opponentId = firstFixture ? (isHome ? firstFixture.team_a : firstFixture.team_h) : undefined;
-  const states = playerFixtures.map((fixture) => ({ state: fixtureState(fixture) }));
-  const state = states.some((item) => item.state === "live") ? "live" : states.length > 0 && states.every((item) => item.state === "finished") ? "finished" : "upcoming";
   return {
     id: element.id,
     squadPosition: 0,
@@ -197,8 +186,7 @@ function playerDetails(element: Element, teams: Map<number, Team>, eventFixtures
     teamGames: gamesPlayed.get(element.team) ?? 0,
     difficulty: firstFixture ? (isHome ? firstFixture.team_h_difficulty : firstFixture.team_a_difficulty) : undefined,
     kickoff: firstFixture?.kickoff_time,
-    state,
-    fixtures: states.length ? states : undefined,
+    ...playerMatchState(playerFixtures),
     starter: false,
   };
 }
@@ -290,15 +278,8 @@ async function managerRow(
   }));
   const previousHistory = history.current.filter((row) => row.event < event.id).at(-1);
   const hit = currentHistory.event_transfers_cost ?? 0;
-  // FPL leaves the stored entry points at their last processed value during live matches, so the
-  // gameweek total is composed from the live element scores and the stored value is used only
-  // once it catches up, which is when it also carries autosubs and confirmed bonus.
-  const livePicksPoints = picks.picks.reduce((sum, pick) => sum + (liveById.get(pick.element)?.stats.total_points ?? 0) * pick.multiplier, 0);
-  // Weekly points are gross. The last official season total already deducts
-  // all earlier hits. The table subtracts this week's hit once, at display.
-  const official = historical || event.data_checked || event.finished;
-  const gameweekPoints = official ? currentHistory.points : Math.max(currentHistory.points, livePicksPoints);
-  const pointsBeforeGameweek = previousHistory?.total_points ?? 0;
+  const { gameweekPoints, totalPoints } = liveTotals(currentHistory, previousHistory?.total_points ?? 0,
+    picks.picks, id => liveById.get(id)?.stats.total_points ?? 0, historical || event.data_checked || event.finished);
   let wildcardPreviousTeamPoints: number | undefined;
   if ((activeChip === "WC" || activeChip === "FH") && event.id > 1) {
     try {
@@ -323,7 +304,7 @@ async function managerRow(
     })),
     gameweekPoints,
     provisionalBonus: 0,
-    totalPoints: official ? currentHistory.total_points + hit : pointsBeforeGameweek + gameweekPoints,
+    totalPoints,
     overallRank: historical ? currentHistory.overall_rank : entry.summary_overall_rank || currentHistory.overall_rank || 0,
     // Net of hits, like the figure the table prints, so the two can simply be compared.
     rankedPoints: currentHistory.total_points,

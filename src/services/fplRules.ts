@@ -37,12 +37,14 @@ export function nextGameweekFreeTransfers(history: HistoryEvent[], chips: ChipUs
 
 const minimums = { DEF: 3, FWD: 1 } as const;
 
-function unavailable(player: SquadPlayer): boolean {
+export type ScoringPlayer = Pick<SquadPlayer, "id" | "squadPosition" | "name" | "position" | "points" | "bonus" | "minutes" | "state" | "fixtures" | "starter" | "captain" | "viceCaptain">;
+
+function unavailable(player: ScoringPlayer): boolean {
   const fixtures = player.fixtures ?? [{ state: player.state }];
   return player.minutes === 0 && fixtures.length > 0 && fixtures.every((fixture) => fixture.state !== "upcoming");
 }
 
-export function provisionalAutosubSquad(squad: SquadPlayer[], enabled: boolean): SquadPlayer[] {
+export function provisionalAutosubSquad<T extends ScoringPlayer>(squad: T[], enabled: boolean): T[] {
   const ordered = [...squad].sort((a, b) => a.squadPosition - b.squadPosition).map((player) => ({ ...player }));
   if (!enabled) return ordered;
 

@@ -1,8 +1,10 @@
 import type { ManagerRow } from "../types";
 
 /** Rank the net live season totals shown in the table; break ties by fewer transfers, then preserve display order. */
-export function liveLeagueStandings(managers: ManagerRow[]): ManagerRow[] {
-  const net = (manager: ManagerRow) => manager.totalPoints + manager.provisionalBonus - manager.hit;
+export type StandingScore = Pick<ManagerRow, "id" | "position" | "totalPoints" | "provisionalBonus" | "hit" | "seasonTransfers">;
+
+export function liveLeagueStandings<T extends StandingScore>(managers: T[]): T[] {
+  const net = (manager: T) => manager.totalPoints + manager.provisionalBonus - manager.hit;
   const sorted = [...managers].sort((a, b) => net(b) - net(a) || a.seasonTransfers - b.seasonTransfers || a.position - b.position || a.id - b.id);
   const positions = new Map<number, number>();
   sorted.forEach((manager, index) => {
