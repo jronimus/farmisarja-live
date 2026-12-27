@@ -1,4 +1,6 @@
 export interface PlayerMatch {
+  /** FPL stores each fixture's gameweek price in tenths of a million. */
+  value?: number | null;
   fixture: number; round: number; opponent_team: number; was_home: boolean; kickoff_time: string;
   team_h_score: number | null; team_a_score: number | null; total_points: number; minutes: number;
   goals_scored: number; assists: number; clean_sheets: number; goals_conceded: number; saves: number;

@@ -143,7 +143,7 @@
 .player-match-view button { border:0; border-radius:6px; padding:6px 10px; background:none; color:#616a80; font-size:11px; font-weight:800; cursor:pointer; }
 .player-match-view button[aria-pressed="true"] { background:#302a62; color:white; }
 .player-matches-section > .player-modal-note { flex:none; }
-.player-matches-section > .player-history-scroll { flex:1; min-height:0; overflow:auto; }
+.player-matches-section > .player-history-scroll { flex:1 1 auto; min-height:0; overflow:auto; }
 .player-matches-section .player-data-table thead th { position:sticky; top:0; z-index:1; }
 .player-future-table { white-space:nowrap; }
 .player-future-table td:nth-child(2) { text-align:left; }
@@ -153,3 +153,40 @@
 .player-fixture-difficulty.fdr-4 { background:#e8bec9; color:#87344e; }
 .player-fixture-difficulty.fdr-5 { background:#b44260; color:white; }
 @media(max-width:500px) { .player-match-toolbar { align-items:flex-start; flex-wrap:wrap; gap:8px; } .player-match-toolbar h3 { width:100%; } }
+
+.player-identity { min-width:0; }
+.player-identity h2 { overflow-wrap:anywhere; }
+.player-identity small { display:flex; flex-wrap:wrap; gap:5px 10px; align-items:center; }
+.player-market-price {
+  display:inline-flex; align-items:center; gap:5px; background:#ffffffb8; color:#164e40;
+  padding:4px 9px; border-radius:8px; font-size:14px; font-variant-numeric:tabular-nums;
+}
+.player-market-price > span { font-size:10px; font-weight:700; color:#42655f; }
+.player-history-table .match-price { font-weight:700; color:#302a62; }
+@media(max-width:600px) {
+  .player-identity small { gap:3px 6px; font-size:10px; }
+  .player-market-price { padding:2px 6px; font-size:12px; }
+  .player-market-price > span { display:none; }
+  .player-modal-head .player-identity h2 { font-size:clamp(17px,5vw,23px); }
+  .player-details-modal .player-modal-head { gap:7px; padding-inline:10px; }
+  .player-history-table :is(td,th) { padding-inline:7px; }
+  .player-history-table thead th { min-width:0; }
+}
+
+/* Let long views use the available height. Short views stop at their content. */
+@media(min-width:801px), (min-height:900px) {
+  .player-modal-overlay > .player-modal { height:auto; }
+  .player-modal-overlay :is(.team-comparison-tabpanel, .player-comparison-scroll, .embedded-squad-comparison, .future-team-comparison) {
+    flex-basis:auto;
+  }
+}
+@media(min-width:801px) {
+  .player-modal-overlay > .player-details-modal { width:min(100%,clamp(1400px,88vw,1850px)); }
+  .player-modal-overlay > .price-night-modal { width:min(100%,clamp(1000px,84vw,1580px)); }
+  .player-modal-overlay > .player-comparison-modal { width:min(100%,clamp(1220px,90vw,1840px)); }
+  .player-modal-overlay > .team-history-modal { width:min(100%,clamp(1400px,92vw,1920px)); }
+  .player-modal-overlay > .live-players-modal { width:min(100%,clamp(1440px,90vw,1900px)); }
+  .player-modal-overlay > .manager-form-modal { width:min(100%,clamp(1020px,75vw,1320px)); }
+  .player-modal-overlay > .match-details { width:min(100%,clamp(1640px,90vw,1920px)); }
+  .player-history-table :is(td,th) { padding-inline:clamp(6px, .75vw, 14px); }
+}

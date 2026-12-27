@@ -4,7 +4,7 @@ import { loadPlayerHistory } from "./playerHistory";
 const store = new Map<string, string>();
 const matches = [
   { fixture: 1, round: 1, kickoff_time: "2026-08-21T19:00:00Z", total_points: 6 },
-  { fixture: 2, round: 2, kickoff_time: "2026-08-29T14:00:00Z", total_points: 3 },
+  { fixture: 2, round: 2, value: 116, kickoff_time: "2026-08-29T14:00:00Z", total_points: 3 },
   { fixture: 3, round: 3, kickoff_time: "2026-09-05T14:00:00Z", total_points: 9 },
 ];
 beforeEach(() => {
@@ -18,6 +18,7 @@ describe("player history caching", () => {
   it("excludes the live round and makes no more requests when revisiting during it", async () => {
     const signal = new AbortController().signal;
     const first = await loadPlayerHistory(1, 2, "2026", signal);
+    expect(first.history[0].value).toBe(116);
     expect(first.history.map((match) => match.round)).toEqual([2, 1]);
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(await loadPlayerHistory(1, 2, "2026", signal)).toEqual(first);

@@ -12,11 +12,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("player details and comparison entry points", () => {
   it("opens an unowned player's season modal with a compare button", () => {
-    const player = { ...demoData.managers[0].squad[0], id: 999999, name: "Unowned test", captain: false };
+    const player = { ...demoData.managers[0].squad[0], id: 999999, name: "Unowned test", cost: 11.7, captain: false };
     const data = { ...demoData, players: [player], playerStats: [{ id: player.id, totalPoints: 123 }] as PlayerStat[] };
     const html = renderToStaticMarkup(<PlayerModal data={data} selection={{ id: player.id }} language="fi" autosubs={false} onCompare={() => {}} onClose={() => {}} />);
     expect(html).toContain('id="player-modal-title">Unowned test');
     expect(html).toContain("Kauden tilastot");
+    expect(html).toContain("£11.7m");
     expect(html).toContain("123");
     expect(html).toContain('aria-label="Vertaa pelaajia"');
   });
