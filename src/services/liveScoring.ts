@@ -21,6 +21,14 @@ export function playerMatchState(playerFixtures: ScoringFixture[]) {
   return { state, fixtures: states.length ? states : undefined };
 }
 
+// Fixture finality only settles player stats. FPL processes autosubs and ranks separately,
+// and the cached standings can still lag the event flags.
+export function gameweekSettled(event: { finished: boolean; data_checked: boolean }, managers: ManagerRow[]) {
+  return event.finished && event.data_checked && managers.every(manager =>
+    manager.totalPoints - manager.hit === manager.rankedPoints &&
+    provisionalGameweekPoints(manager, true) <= manager.gameweekPoints);
+}
+
 // Gross values for the table. The caller deducts the current hit once at display.
 export function liveTotals(current: { points: number; total_points: number; event_transfers_cost: number },
   previousTotal: number, picks: { element: number; multiplier: number }[], points: (id: number) => number, official: boolean) {

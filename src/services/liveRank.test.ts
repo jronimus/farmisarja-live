@@ -63,6 +63,7 @@ describe("browser live ranks", () => {
   it("only starts after kick-off and hands back to FPL at confirmation", () => {
     const fixtures = [{ status: "live" } as GameweekFixture];
     expect(needsLiveRank({ fixtures, pointsFinalized: false })).toBe(true);
+    expect(needsLiveRank({ fixtures: [{ status: "final" } as GameweekFixture], pointsFinalized: false })).toBe(true);
     expect(needsLiveRank({ fixtures, pointsFinalized: true })).toBe(false);
     expect(needsLiveRank({ fixtures, pointsFinalized: false, dataPending: true })).toBe(false);
     expect(needsLiveRank({ fixtures: [{ status: "upcoming" } as GameweekFixture], pointsFinalized: false })).toBe(false);

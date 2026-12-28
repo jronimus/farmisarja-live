@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { benchPoints, captainInfo, provisionalGameweekPoints, rankedByProjectedTotals, scoredManagers, weightedProgress } from "./liveScoring";
+import { gameweekSettled, benchPoints, captainInfo, provisionalGameweekPoints, rankedByProjectedTotals, scoredManagers, weightedProgress } from "./liveScoring";
 import type { ManagerRow, SquadPlayer } from "../types";
 
 /**
@@ -135,4 +135,18 @@ describe("rankedByProjectedTotals", () => {
     expect(sorted.map((row) => row.id)).toEqual([3, 1, 2]);
     expect(rows.map((row) => row.id)).toEqual([1, 2, 3]);
   });
+});
+
+it("keeps ranks provisional through event processing and stale pre-autosub totals", () => {
+  const final = { finished: true, data_checked: true };
+  const team = { ...manager({ squad: squad(), hit: 4, totalPoints: 1084, gameweekPoints: 65 }), rankedPoints: 1080 };
+  const projected = provisionalGameweekPoints(team, true);
+  team.squad[0].points += 74 - projected;
+  expect(provisionalGameweekPoints(team, true)).toBe(74);
+  const updated = { ...team, gameweekPoints: 74, totalPoints: 1093, rankedPoints: 1089 };
+  expect(gameweekSettled({ ...final, finished: false }, [updated])).toBe(false);
+  expect(gameweekSettled({ ...final, data_checked: false }, [updated])).toBe(false);
+  expect(gameweekSettled(final, [team])).toBe(false);
+  expect(gameweekSettled(final, [{ ...updated, rankedPoints: 1080 }])).toBe(false);
+  expect(gameweekSettled(final, [updated])).toBe(true);
 });

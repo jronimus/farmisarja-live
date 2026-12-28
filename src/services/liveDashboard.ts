@@ -1,4 +1,4 @@
-import { chipName, positionName, playerMatchState, liveTotals } from "./liveScoring";
+import { chipName, positionName, playerMatchState, gameweekSettled, liveTotals } from "./liveScoring";
 import type { DashboardData, FixtureStatCategory, FixtureStatEntry, FixtureStatKey, FixtureStatus, GameweekFixture, ManagerRow, SquadPlayer } from "../types";
 import { buildPriceMarket } from "./priceChanges";
 import type { PlayerNews, PlayerStat } from "../types";
@@ -68,7 +68,7 @@ interface LeagueResponse {
   standings: { results: LeagueStanding[]; has_next: boolean };
   new_entries: { results: NewEntry[]; has_next: boolean };
 }
-interface EntryData { player_first_name: string; player_last_name: string; summary_overall_rank: number; }
+interface EntryData { player_first_name: string; player_last_name: string; summary_overall_rank: number; summary_overall_points?: number; }
 interface Pick { element: number; position: number; multiplier: number; is_captain: boolean; is_vice_captain: boolean; }
 interface EventHistory { event: number; points: number; total_points: number; overall_rank: number; value: number; event_transfers: number; event_transfers_cost: number; points_on_bench: number; }
 interface PicksResponse { automatic_subs?: Array<{ element_in: number; element_out: number }>; active_chip: string | null; entry_history: EventHistory; picks: Pick[]; }
@@ -277,6 +277,9 @@ async function managerRow(
     inPoints: liveById.get(transfer.element_in)?.stats.total_points ?? 0,
   }));
   const previousHistory = history.current.filter((row) => row.event < event.id).at(-1);
+  // Keep the rank paired with the points from the same FPL response.
+  const useSummary = !historical && entry.summary_overall_rank > 0 &&
+    (!event.finished || !event.data_checked || !currentHistory.overall_rank);
   const hit = currentHistory.event_transfers_cost ?? 0;
   const { gameweekPoints, totalPoints } = liveTotals(currentHistory, previousHistory?.total_points ?? 0,
     picks.picks, id => liveById.get(id)?.stats.total_points ?? 0, historical || event.data_checked || event.finished);
@@ -306,9 +309,8 @@ async function managerRow(
     gameweekPoints,
     provisionalBonus: 0,
     totalPoints,
-    overallRank: historical ? currentHistory.overall_rank : entry.summary_overall_rank || currentHistory.overall_rank || 0,
-    // Net of hits, like the figure the table prints, so the two can simply be compared.
-    rankedPoints: currentHistory.total_points,
+    overallRank: useSummary ? entry.summary_overall_rank : currentHistory.overall_rank || 0,
+    rankedPoints: useSummary ? entry.summary_overall_points ?? currentHistory.total_points : currentHistory.total_points,
     // 0 means there is no previous rank. Falling back to this gameweek's stored rank
     // compared the live figure against the stale one and called the gap movement: in GW1
     // a manager got a green pill or no pill at all depending only on which of the two
@@ -415,7 +417,7 @@ export async function loadLiveDashboard(requestedGameweek?: number): Promise<Das
     bootstrap.game_config?.settings?.price_change_deadlines ?? [],
     bootstrap.events.find((item) => new Date(item.deadline_time).getTime() > Date.now())?.deadline_time ?? null,
   );
-  const event = requestedGameweek === undefined ? bootstrap.events.find((item) => item.is_current) ?? bootstrap.events.find((item) => item.is_next) : bootstrap.events.find(item => item.id === requestedGameweek && (item.finished || item.data_checked));
+  const event = requestedGameweek === undefined ? bootstrap.events.find((item) => item.is_current) ?? bootstrap.events.find((item) => item.is_next) : bootstrap.events.find(item => item.id === requestedGameweek && (item.finished && item.data_checked));
   if (!event) return null;
   // Not `is_next`: FPL leaves that on the gameweek after the current one, which is the same
   // thing here, but by id it stays right through the handover if FPL ever moves the flags
@@ -532,18 +534,7 @@ export async function loadLiveDashboard(requestedGameweek?: number): Promise<Das
     nextEvent: following ? { gameweek: following.id, deadline: following.deadline_time } : undefined,
     updatedAt: new Date().toISOString(),
     isPreview: false,
-    // Every fixture confirmed is the signal, not `event.data_checked`.
-    //
-    // For 2026-27 FPL confirms a gameweek's fixtures together, at 09:00 UK the morning
-    // after the last of them, and flips `finished` on each. The event's own
-    // `data_checked` follows later — on 25 Aug every GW1 fixture read `finished: true`
-    // while the event still read `data_checked: false`, so the header said ALUSTAVA over a
-    // fixture list that said VAHVISTETTU on every line, and FPL's own page had already
-    // moved on. A gameweek whose every fixture is confirmed cannot have its points change,
-    // which is exactly what this label claims. `data_checked` is still trusted when it is
-    // set, so the state can only ever settle earlier and never regress.
-    pointsFinalized: event.data_checked
-      || (fixtureList.length > 0 && fixtureList.every((fixture) => fixture.status === "final")),
+    pointsFinalized: requestedGameweek !== undefined || gameweekSettled(event, managerRows),
     activeMonths: startedMonths,
     fixtures: fixtureList,
     completedFixtures: fixtures.filter((fixture) => fixture.event !== null && fixture.event <= event.id && fixture.finished && fixture.kickoff_time).map((fixture) => ({

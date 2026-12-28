@@ -1037,7 +1037,9 @@ export default function App() {
             const displayedGwPoints = manager.gameweekPoints + manager.provisionalBonus - manager.hit;
             const captain = captainDisplay(manager, autosubs);
             const estimated = liveOverallRank(manager, rankCurve);
-            const shownRank = estimated ?? manager.overallRank;
+            // While the sample loads, never pair an older FPL rank with a different score.
+            const rankPending = rankActive && manager.totalPoints + manager.provisionalBonus - manager.hit !== manager.rankedPoints;
+            const shownRank = estimated ?? (rankPending ? 0 : manager.overallRank);
             const rankTitle = estimated ? t.rankEstimate : t.rankStored;
             // Without a previous rank there is no movement to draw, which is every row
             // in GW1.
